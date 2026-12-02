@@ -2,15 +2,24 @@
 # uninstall.ps1 and theme.ps1. Needs lib/print.ps1 and lib/files.ps1.
 
 $LitePSHDir = $PSScriptRoot
+. (Join-Path $LitePSHDir 'themes.ps1')
 
-# id = Windows Terminal scheme name (configs: windows-terminal.json, starship-<id>.toml)
-$Themes = [ordered]@{
-    tokyo    = 'Tokyo Night'
-    htb      = 'Hack The Box'
-    matrix   = 'Matrix'
-    kanagawa = 'Kanagawa'
-    ubuntu   = 'Ubuntu'
+# theme id -> Windows Terminal scheme name (the schemes are in windows-terminal.json)
+$Themes = [ordered]@{}
+foreach ($id in $LitePSHThemes.Keys) { $Themes[$id] = $LitePSHThemes[$id].Scheme }
+
+# The active theme, read by the prompt at startup
+$ThemeFile = Join-Path $HOME '.local\share\litepsh\theme'
+
+function Get-SavedTheme {
+    if (Test-Path $ThemeFile) {
+        $id = (Get-Content $ThemeFile -Raw).Trim()
+        if ($Themes.Contains($id)) { return $id }
+    }
+    return $null
 }
+
+function Save-Theme([string]$Id) { Write-TextFile $ThemeFile "$Id`n" }
 
 $WTFont = 'JetBrainsMono Nerd Font'
 $WTFontSize = 15
@@ -38,13 +47,17 @@ function Get-WTDefaults($Settings) {
     $Settings.profiles.defaults
 }
 
-# Register every LitePSH scheme, replacing older copies so color edits in the
-# repo take effect. Only adds options: the active scheme is left alone.
+# Register every LitePSH scheme, replacing older copies in place so color edits
+# in the repo take effect and an unchanged file stays byte-identical. Only adds
+# options: the active scheme is left alone.
 function Register-WTSchemes($Settings, [string[]]$Only) {
     if (-not $Settings.PSObject.Properties['schemes']) { Set-JsonProperty $Settings 'schemes' @() }
     foreach ($scheme in Get-RepoSchemes) {
         if ($Only -and $scheme.name -notin $Only) { continue }
-        $Settings.schemes = @($Settings.schemes | Where-Object { $_.name -ne $scheme.name }) + $scheme
+        $list = @($Settings.schemes)
+        $at = [array]::FindIndex($list, [Predicate[object]] { param($s) $s.name -eq $scheme.name })
+        if ($at -ge 0) { $list[$at] = $scheme } else { $list += $scheme }
+        $Settings.schemes = $list
     }
 }
 

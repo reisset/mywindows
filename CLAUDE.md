@@ -22,7 +22,7 @@ mywindows/
 ├── install.ps1                 # Bootstrap (irm | iex): Git + pwsh 7, clone, shim, PATH
 ├── uninstall.ps1               # Removes the installed copy and the shim
 ├── scripts/                    # Bundles, each with install.ps1 / uninstall.ps1
-│   ├── litepsh/                # Profile (litepsh.ps1), tools, Nerd Font, WT themes (wt.ps1, theme.ps1)
+│   ├── litepsh/                # Profile (litepsh.ps1), prompt (prompt.ps1, themes.ps1), WT (wt.ps1, theme.ps1), bench.ps1
 │   ├── fastfetch/              # Fastfetch config
 │   └── claude/                 # CLAUDE.global.md, agents, claude-powerline config, cdsp
 ├── lib/
@@ -68,38 +68,43 @@ mywindows/
 
 **Fastfetch config is marked**: its first line says it's managed by mywindows. A config without that line was written by hand and is backed up instead of overwritten. No command modules: spawning a shell from fastfetch costs ~150 ms on Windows.
 
-**Themes stay in LitePSH**: five themes (tokyo, htb, matrix, kanagawa, ubuntu). The installer registers all Windows Terminal schemes from `windows-terminal.json` and keeps the current one as the default, so reinstalls don't reset it. `theme <name>` re-syncs the scheme from the repo, so color edits apply without reinstalling.
+**Themes stay in LitePSH**: five themes (tokyo, htb, matrix, kanagawa, ubuntu). `themes.ps1` holds each one's prompt colors (ANSI codes, so the terminal scheme picks the shade) and its Windows Terminal scheme name; the schemes themselves are in `windows-terminal.json`. The active theme is saved in `~\.local\share\litepsh\theme`. The installer registers every scheme and keeps the current theme as the default, so reinstalls don't reset it. `theme <name>` saves it, re-syncs that scheme from the repo in place (color edits apply without reinstalling) and recolors the open session.
+
+**Native prompt, no starship**: starship cost 130–150 ms per Enter and ~160 ms for the first prompt, mostly process spawns. `prompt.ps1` draws the same two-line look in PowerShell and never starts a process: the branch comes from reading `.git\HEAD` (following a `.git` file for worktrees), never from git.exe. Glyphs are written as code points because editors drop Nerd Font characters. PSReadLine options are set on its live options object (`$LitePSHReadLine`), not through `Set-PSReadLineOption`. starship and `~\.config\starship.toml` are left installed for other shells (Windows PowerShell may still use them).
+
+**Directory changes are handled in the prompt**: when the prompt sees a new directory (never on a tab's first prompt), it runs `zoxide add` without waiting and lists the directory with eza, which shares the console so colors and icons work. This covers `cd`, `z`, `..` and `Pop-Location` alike without wrapping `cd`, so zoxide's own prompt hook is off (`--hook none`).
+
+**Generated init, one per PATH**: tool lookups (which aliases to define) and `zoxide init` are written to `~\.local\share\litepsh\init-<hash>.ps1`. The hash covers PATH, `litepsh.ps1`'s timestamp and the week, so freshness is a single `Exists` check, an `update` rebuilds it, and hosts with different PATHs (Windows Terminal, VS Code) don't keep replacing each other's. A rebuild costs ~130 ms. The interactive half (prompt, PSReadLine, PSFzf keys) is skipped when PSReadLine isn't loaded, as in `pwsh -Command`.
 
 **No system maintenance, no yazi**: package upgrades are a `winget upgrade --all` away; yazi was dropped as unused.
 
 ## Performance
 
-Measure, don't guess: process spawns are expensive on Windows (~23 ms each, versus ~1 ms on Linux). Baseline on the reference machine (pwsh 7.6):
+Measure, don't guess: starting a process costs ~23 ms on Windows (versus ~1 ms on Linux), so nothing on the startup or prompt path starts one. Reference machine, pwsh 7.6, PSReadLine 2.4.5, medians in ms from `scripts/litepsh/bench.ps1`:
 
-- `pwsh -NoProfile` floor: ~220 ms (not fixable)
-- Profile, cold: ~+450 ms. starship init alone is 187 ms: it loads PSReadLine and spawns starship.exe once at startup.
-- starship, per prompt: 65–127 ms
+| | startup | first prompt | ready | each prompt |
+|---|---|---|---|---|
+| Floor (`-NoProfile`) | 373 | 9 | 381 | 0.02 |
+| Empty profile | 385 | 8 | 393 | 0.02 |
+| LitePSH with starship | 577 | 160 | 738 | 132 |
+| LitePSH, native prompt | 500 | 37 | 536 | 0.5 |
+
+What the remaining ~150 ms is: loading any profile at all (policy check, AMSI; the empty row, 10–60 ms depending on the run); PSReadLine's one-time init (~30 ms, which a bare shell pays at its first keypress instead); PowerShell compiling the prompt on its first call (~30 ms); and parsing `litepsh.ps1` / `prompt.ps1`, the init key, the theme and PSFzf's key handlers (~10 ms each). Profiling showed nothing left that's worth more moving parts.
 
 How to measure:
 
 ```powershell
-# New-tab cost: median of 5, with and without the profile
-1..5 | % { (Measure-Command { pwsh -NoLogo -Command exit }).TotalMilliseconds }
-1..5 | % { (Measure-Command { pwsh -NoProfile -NoLogo -Command exit }).TotalMilliseconds }
-
-# Cold profile body in a fresh process (PSReadLine pre-loaded, as in an interactive tab)
-pwsh -NoProfile -Command 'Import-Module PSReadLine; (Measure-Command { . $PROFILE }).TotalMilliseconds'
-
-# Per-prompt cost, inside an interactive tab
-1..20 | % { (Measure-Command { prompt }).TotalMilliseconds } | Sort-Object | Select-Object -Index 10
+.\scripts\litepsh\bench.ps1              # real minimized windows, median of 7
+.\scripts\litepsh\bench.ps1 -NoProfile   # the floor
 ```
 
-Re-sourcing `$PROFILE` in a warm shell is not a startup measurement.
-
+Run it from a fresh tab: the windows inherit its PATH, and a stale PATH means a different init. `pwsh -Command` and re-sourcing `$PROFILE` in a warm shell are not startup measurements. To find what's slow, time each top-level statement of `litepsh.ps1` in a real window (`-NoExit -File`), not with redirected output: PSReadLine behaves differently there.
 ## Testing
 
 - `.\mywindows.ps1 --help | list | -v`; `install bogus` must exit 1 without running anything; `update` must refuse in a checkout.
 - `.\mywindows.ps1 install litepsh fastfetch claude`, then open a new tab: no errors, `theme htb`, `micro`, `tldr`, `fastfetch`.
+- Prompt: git repo, worktree / detached HEAD (short sha), non-repo, home (`~`), deep path (last 3 parts), `HKCU:\`, red `❯` after a failure, `took 3s` after `Start-Sleep 3`, venv. `cd` / `z` / `..` / `Pop-Location` list the directory and add it to `zoxide query -l`; a new tab doesn't.
+- `.\scripts\litepsh\bench.ps1`: no "profile errors", numbers in line with the table above.
 - `.\mywindows.ps1 uninstall ...`: `$PROFILE` blocks, stub, configs and settings keys gone; reinstall.
 - Bootstrap: commit, push the branch as `main` to a scratch bare repo, run `install.ps1` under Windows PowerShell 5.1 with `MYWINDOWS_REPO` pointing at it.
 

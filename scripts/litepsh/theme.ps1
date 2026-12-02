@@ -1,23 +1,19 @@
-# Switch the LitePSH theme: Windows Terminal color scheme + starship colors.
-# Called by the profile's `theme` function: theme <tokyo|htb|matrix|kanagawa|ubuntu>
+# Save the LitePSH theme and apply its Windows Terminal color scheme.
+# The profile's `theme` function calls this, then recolors its own prompt.
 
-param(
-    [Parameter(Mandatory)]
-    [ValidateSet('tokyo', 'htb', 'matrix', 'kanagawa', 'ubuntu')]
-    [string]$Theme
-)
+param([Parameter(Mandatory)][string]$Theme)
 
 $Root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 . "$Root\lib\print.ps1"
 . "$Root\lib\files.ps1"
 . "$PSScriptRoot\wt.ps1"
 
+if (-not $Themes.Contains($Theme)) {
+    Write-Err "Unknown theme: $Theme (choose from: $($Themes.Keys -join ', '))"
+    exit 1
+}
 $scheme = $Themes[$Theme]
-
-$src = Join-Path $PSScriptRoot "starship-$Theme.toml"
-$dest = Join-Path $HOME '.config\starship.toml'
-New-Item -ItemType Directory -Path (Split-Path $dest -Parent) -Force | Out-Null
-Copy-Item -LiteralPath $src -Destination $dest -Force
+Save-Theme $Theme
 
 $wt = Find-WTSettings
 if (-not $wt) {
@@ -34,6 +30,4 @@ if (-not $wt) {
         exit 1
     }
 }
-
 Write-Ok "Theme: $scheme"
-Write-Host 'Run . $PROFILE (or open a new tab) to recolor the prompt.' -ForegroundColor DarkGray

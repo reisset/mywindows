@@ -22,7 +22,14 @@ MyPowerShell becomes **mywindows**: the launcher-and-bundles design of
   (maker can also use the PowerShell tool), the claude-powerline statusline,
   `CLAUDE_CODE_SUBAGENT_MODEL=sonnet`, and a `cdsp` shortcut.
 - **Fastfetch bundle** (ported from mypctools): tree-style config, with Windows disk paths.
+- **LitePSH native prompt**: the same two-line look, drawn by PowerShell without starting
+  a process. Each Enter takes under 1 ms instead of ~130 ms with starship, and a new tab
+  can take input ~200 ms sooner (738 → 536 ms on the reference machine).
+  `theme <name>` now recolors the open session too.
+- **LitePSH auto-ls**: changing directory (`cd`, `z`, `..`, `Pop-Location`) lists the new
+  one with eza, and zoxide learns it in the background.
 - **LitePSH**: micro (also behind `vim`/`nano`), tealdeer (`tldr`) and gh.
+- `scripts/litepsh/bench.ps1`: a new-tab benchmark that runs in real console windows.
 - **CI**: every script must parse, pass PSScriptAnalyzer, and follow the encoding rule.
 
 ### Changed
@@ -34,15 +41,22 @@ MyPowerShell becomes **mywindows**: the launcher-and-bundles design of
 - Uninstalling runs in a child process, so it asks you to open a new tab instead of
   resetting the current one.
 - JSON files (Windows Terminal, Claude Code) are written as UTF-8 without a BOM.
+- LitePSH caches its tool aliases and zoxide's init in `~\.local\share\litepsh`, one file
+  per PATH, instead of 7-day caches in `%TEMP%`.
+- LitePSH needs PSReadLine 2.2.6 or later, which turns inline history prediction on by default.
 
 ### Removed
 - **yazi** and its `y` wrapper. If you no longer want it, run `scoop uninstall yazi`.
+- **starship** and the five `starship-*.toml` configs. LitePSH no longer installs or loads
+  starship. An existing install and `~\.config\starship.toml` are left alone, since other
+  shells may use them. To remove it, run `winget uninstall Starship.Starship`.
 - The monolithic `install.ps1` / `uninstall.ps1` at the repo root. Those names now belong to
   the bootstrap.
 
 ### Fixed
 - `ls` now runs eza. `ls` is a built-in PowerShell alias, and aliases win over functions, so
   the old `function ls` was never reached.
+- `theme <name>` no longer reorders Windows Terminal's color schemes.
 - The profile no longer errors on every `pwsh -Command` call. Inline prediction is only
   enabled when output goes to a real console.
 

@@ -31,3 +31,6 @@ PowerShell's own commands are untouched: `Get-ChildItem`/`gci`, `Get-Content`/`g
 
 ## Navigation
 `..` `...` `....` = up 1/2/3 levels
+
+Changing directory (`cd`, `z`, `..`, `Pop-Location`) lists the new one with eza
+and teaches zoxide about it.

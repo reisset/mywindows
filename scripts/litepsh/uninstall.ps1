@@ -9,7 +9,6 @@ $Root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 
 # label | winget id | scoop package
 $Tools = @(
-    'starship|Starship.Starship|starship'
     'zoxide|ajeetdsouza.zoxide|zoxide'
     'fzf|junegunn.fzf|fzf'
     'eza|eza-community.eza|eza'
@@ -24,18 +23,8 @@ $Tools = @(
 if (Remove-ProfileBlock 'LitePSH' 'litepsh\\litepsh\.ps1') {
     Write-Ok 'Removed LitePSH from $PROFILE'
 }
+# The stub, the saved theme and the generated init all live here
 Remove-Item (Join-Path $HOME '.local\share\litepsh') -Recurse -Force -ErrorAction SilentlyContinue
-Remove-Item "$env:TEMP\litepsh-*" -Force -ErrorAction SilentlyContinue
-
-# starship.toml goes only if it is still one of ours
-$starship = Join-Path $HOME '.config\starship.toml'
-if (Test-Path $starship) {
-    $ours = Get-ChildItem (Join-Path $PSScriptRoot 'starship-*.toml') | ForEach-Object { (Get-FileHash $_.FullName).Hash }
-    if ((Get-FileHash $starship).Hash -in $ours) {
-        Remove-Item $starship -Force
-        Write-Ok 'Removed starship.toml'
-    }
-}
 
 $wt = Find-WTSettings
 if ($wt -and (Confirm-Choice 'Remove the LitePSH themes and font settings from Windows Terminal?' 'n')) {

@@ -34,7 +34,7 @@ Uninstall: `irm https://raw.githubusercontent.com/reisset/mywindows/main/uninsta
 
 ## My Scripts
 
-- **LitePSH** — PowerShell with modern CLI tools (eza, bat, fzf, ripgrep, fd, zoxide, micro, tealdeer, gh, starship), JetBrainsMono Nerd Font and five themes for Windows Terminal: `theme tokyo|htb|matrix|kanagawa|ubuntu`.
+- **LitePSH** — PowerShell with modern CLI tools (eza, bat, fzf, ripgrep, fd, zoxide, micro, tealdeer, gh), a native prompt that renders in under a millisecond, `ls` after every `cd`, JetBrainsMono Nerd Font and five themes for Windows Terminal: `theme tokyo|htb|matrix|kanagawa|ubuntu`.
 - **Fastfetch** — Tree-style layout, nerd font icons.
 - **Claude Setup** — Claude Code global `CLAUDE.md`, Explore/maker agents, statusline ([claude-powerline](https://github.com/Owloops/claude-powerline)) and `cdsp` shortcut.
 

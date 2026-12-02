@@ -17,7 +17,6 @@ $ProfileLine = 'if (Test-Path "$HOME\.local\share\litepsh\litepsh.ps1") { . "$HO
 
 # command | winget id | scoop package
 $Tools = @(
-    'starship|Starship.Starship|starship'
     'zoxide|ajeetdsouza.zoxide|zoxide'
     'fzf|junegunn.fzf|fzf'
     'eza|eza-community.eza|eza'
@@ -30,7 +29,8 @@ $Tools = @(
 )
 
 # mypowershell (v2 and older) hooked the repo's profile.ps1 straight into
-# $PROFILE: clear that, and its caches, before adding LitePSH.
+# $PROFILE: clear that, and its caches, before adding LitePSH. starship and
+# ~\.config\starship.toml stay: other shells (Windows PowerShell) may use them.
 function Remove-LegacyMyPowerShell {
     $text = Read-ProfileText $PROFILE
     $pattern = '(?ms)^# ={70,}\s*\r?\n# MyPowerShell Configuration\s*\r?\n# ={70,}\s*\r?\n(?:#[^\r\n]*\r?\n)*\. [^\r\n]*profile\.ps1[^\r\n]*\r?\n?'
@@ -65,9 +65,11 @@ function Set-ProfilePolicy {
     return $false
 }
 
+# PSReadLine 2.2.6 turns on inline history prediction by default, so the
+# profile doesn't have to
 function Install-Modules {
     $ok = $true
-    foreach ($m in @(@{ Name = 'PSReadLine'; Min = '2.2.0' }, @{ Name = 'PSFzf'; Min = $null })) {
+    foreach ($m in @(@{ Name = 'PSReadLine'; Min = '2.2.6' }, @{ Name = 'PSFzf'; Min = $null })) {
         $have = Get-Module -ListAvailable -Name $m.Name | Sort-Object Version -Descending | Select-Object -First 1
         if ($have -and (-not $m.Min -or $have.Version -ge [Version]$m.Min)) {
             Write-Ok "$($m.Name) $($have.Version) already installed"
@@ -114,12 +116,13 @@ function Install-NerdFont {
     $false
 }
 
-# Register every scheme, then activate the chosen one. The current theme is
-# the default, so a reinstall or a headless run keeps it.
+# Register every scheme, then activate the chosen one. The current theme (saved,
+# else the active Windows Terminal scheme) is the default, so a reinstall or a
+# headless run keeps it.
 function Set-Theme {
     $wt = Find-WTSettings
     $settings = $null
-    $current = 'tokyo'
+    $current = Get-SavedTheme
     if ($wt) {
         try {
             $settings = Read-JsonFile $wt
@@ -130,11 +133,12 @@ function Set-Theme {
     } else {
         Write-Status 'Windows Terminal not found: skipping its color schemes'
     }
-    if ($settings) {
+    if (-not $current -and $settings) {
         $active = $settings.profiles.defaults.colorScheme
         $match = $Themes.Keys | Where-Object { $Themes[$_] -eq $active } | Select-Object -First 1
         if ($match) { $current = $match }
     }
+    if (-not $current) { $current = 'tokyo' }
 
     $ids = @($current) + @($Themes.Keys | Where-Object { $_ -ne $current })
     $label = Select-Option 'Theme:' @($ids | ForEach-Object { $Themes[$_] })
@@ -147,9 +151,7 @@ function Set-Theme {
         Write-Ok "Windows Terminal: $($Themes[$theme]), $WTFont $WTFontSize"
     }
 
-    $dest = Join-Path $HOME '.config\starship.toml'
-    New-Item -ItemType Directory -Path (Split-Path $dest -Parent) -Force | Out-Null
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot "starship-$theme.toml") -Destination $dest -Force
+    Save-Theme $theme
     Write-Ok "Prompt theme: $($Themes[$theme])"
 }
 
@@ -184,8 +186,8 @@ function Main {
     if (-not (Install-NerdFont)) { $failed = $true }
     Set-Theme
 
-    # Tool flags are cached for a week: drop them so new tools show up now
-    Remove-Item "$env:TEMP\litepsh-*" -Force -ErrorAction SilentlyContinue
+    # The profile's generated init caches tool lookups: rebuild it on the next tab
+    Remove-Item (Join-Path $StubDir 'init-*.ps1') -Force -ErrorAction SilentlyContinue
 
     # The stub is the install marker. It checks the path first, so deleting the
     # repo leaves a quiet shell instead of an error on every new tab.

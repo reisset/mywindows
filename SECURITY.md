@@ -32,8 +32,7 @@ No executables are downloaded directly.
 | User `PATH` | `~\.local\bin` is prepended if missing | bootstrap |
 | `$PROFILE` | A `# LitePSH` block and a `# Claude Code shortcut` block | LitePSH, Claude |
 | Execution policy | CurrentUser set to RemoteSigned, only if scripts can't run | LitePSH |
-| `~\.local\share\litepsh` | Profile stub (the install marker) | LitePSH |
-| `~\.config\starship.toml` | Prompt theme | LitePSH |
+| `~\.local\share\litepsh` | Profile stub (the install marker), saved theme, generated init | LitePSH |
 | Windows Terminal `settings.json` | Five color schemes, default scheme, font, padding (merged, other keys kept) | LitePSH |
 | `~\.config\fastfetch\config.jsonc` | Config; a hand-written one is backed up first | Fastfetch |
 | `~\.claude\CLAUDE.md`, `~\.claude\agents\` | Global instructions and agents; an edited `CLAUDE.md` is backed up first | Claude |
