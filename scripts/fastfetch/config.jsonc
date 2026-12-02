@@ -1,0 +1,100 @@
+// Managed by mywindows (scripts/fastfetch/config.jsonc): local edits are replaced on update.
+{
+    "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+    "logo": {
+        "type": "small",
+        "padding": {
+            "top": 1,
+            "right": 2
+        }
+    },
+    "display": {
+        "separator": "  "
+    },
+    "modules": [
+        {
+            "type": "custom",
+            "format": "{#yellow}╭─ System ──────────────────────{#}"
+        },
+        {
+            "type": "os",
+            "key": "├ {icon}  OS",
+            "keyColor": "yellow"
+        },
+        {
+            "type": "kernel",
+            "key": "├ 󰌽  Kernel",
+            "keyColor": "yellow"
+        },
+        {
+            "type": "packages",
+            "key": "├ 󰏖  Packages",
+            "keyColor": "yellow"
+        },
+        {
+            "type": "shell",
+            "key": "├ 󰞷  Shell",
+            "keyColor": "yellow"
+        },
+        {
+            "type": "uptime",
+            "key": "├ 󰅐  Uptime",
+            "keyColor": "yellow"
+        },
+        {
+            "type": "custom",
+            "format": "{#blue}├─ Desktop ─────────────────────{#}"
+        },
+        {
+            "type": "wm",
+            "key": "├ 󰕣  WM",
+            "keyColor": "blue"
+        },
+        {
+            "type": "terminal",
+            "key": "├ 󰆍  Terminal",
+            "keyColor": "blue"
+        },
+        {
+            "type": "display",
+            "key": "├ 󰍹  Display",
+            "keyColor": "blue"
+        },
+        {
+            "type": "custom",
+            "format": "{#green}├─ Hardware ────────────────────{#}"
+        },
+        {
+            "type": "host",
+            "key": "├ 󰌢  Host",
+            "keyColor": "green"
+        },
+        {
+            "type": "cpu",
+            "key": "├ 󰻠  CPU",
+            "keyColor": "green"
+        },
+        {
+            "type": "gpu",
+            "key": "├ 󰍛  GPU",
+            "keyColor": "green"
+        },
+        {
+            "type": "memory",
+            "key": "├ 󰑭  Memory",
+            "keyColor": "green"
+        },
+        {
+            "type": "disk",
+            "key": "╰ 󰋊  Disk (C:)",
+            "keyColor": "green",
+            "folders": "C:\\"
+        },
+        "break",
+        {
+            "type": "colors",
+            "paddingLeft": 2,
+            "symbol": "circle"
+        }
+    ]
+}

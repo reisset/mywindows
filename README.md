@@ -1,108 +1,53 @@
-# MyPowerShell
+<div align="center">
 
-A high-performance PowerShell environment for Windows 11. Built to enhance productivity with modern CLI tools while maintaining PowerShell fundamentals.
+# mywindows
 
-## The Goods
+**PowerShell scripts for setting up fresh Windows machines.**
 
-- **Starship Prompt:** Fast, informative, and git-aware.
-- **Modern Toolset:** Includes `zoxide` (smart cd), `eza` (modern ls), `bat`, `fzf`, `fd`, `ripgrep`, and optional `yazi` file manager.
-- **Muscle Memory Safe:** Standard PowerShell commands still work - you won't get lost.
-- **Visual Polish:** Five switchable themes (Tokyo Night, Hack The Box, Matrix, Kanagawa, Ubuntu), JetBrainsMono Nerd Font.
-- **Fast Startup:** ~28-32ms warm profile load time with aggressive optimizations.
+[![License](https://img.shields.io/badge/license-MIT-blue?style=for-the-badge&labelColor=0a0a0c)](LICENSE)
+
+</div>
+
+---
 
 ## Quick Start
 
-Don't just run random scripts from the internet. Read the code first.
-
-1. **Clone & Inspect:**
-    ```powershell
-    git clone https://github.com/reisset/mypowershell.git
-    cd mypowershell
-    Get-Content install.ps1  # Review before running
-    ```
-
-2. **Install:**
-    ```powershell
-    .\install.ps1
-    ```
-
-3. **Finish Up:**
-    Restart your terminal or run `. $PROFILE`. The installer will prompt you to choose a theme (Tokyo Night, Hack The Box, Matrix, Kanagawa, or Ubuntu). Switch anytime with `theme <name>`.
-
-### Security
-
-This installer:
-- Does **not** require administrator privileges
-- Only installs from trusted package managers (winget, scoop)
-- Overwrites configs without prompting (by design for repeatability)
-
-For detailed security information, see [SECURITY.md](SECURITY.md).
-
-## Uninstalling
-
-To completely remove MyPowerShell and restore native PowerShell:
-
 ```powershell
-.\uninstall.ps1
+irm https://raw.githubusercontent.com/reisset/mywindows/main/install.ps1 | iex
+mywindows
 ```
 
-The uninstaller will:
-- Remove the PowerShell profile hook (with backup)
-- Optionally remove Starship config, cached scripts, and Windows Terminal theme
-- Optionally uninstall all tools (starship, zoxide, eza, bat, etc.)
-- Immediately reset your current session to defaults
-- **Preserves JetBrainsMono Nerd Font** (it's nice to keep)
-
-All steps are prompted with safe defaults (No). Your session resets instantly - no restart needed.
-
-## Themes
-
-Switch themes anytime (tab completion included):
+Or skip the menu and install bundles directly:
 
 ```powershell
-theme tokyo     # Tokyo Night — dark navy, blue/purple pastel
-theme htb       # Hack The Box — HTB brand navy + neon green
-theme matrix    # Matrix — pure black + phosphor green, all green prompt
-theme kanagawa  # Kanagawa Wave — warm dark, Japanese woodblock palette
-theme ubuntu    # Ubuntu — aubergine background, orange accents
+mywindows install litepsh fastfetch claude
+mywindows list
+mywindows update
 ```
 
-Each theme updates both the Starship prompt colors and Windows Terminal color scheme simultaneously. Open a new tab to see the terminal background/palette change.
+Rather read it first? `git clone https://github.com/reisset/mywindows`, look through
+`install.ps1`, then run it: it sets up the same installed copy.
 
-## Tweaking Configs
+Uninstall: `irm https://raw.githubusercontent.com/reisset/mywindows/main/uninstall.ps1 | iex`
 
-- **Profile:** `scripts\profile.ps1` - Main PowerShell profile
-- **Aliases:** `scripts\aliases.ps1` - Modern tool aliases and shortcuts
-- **Prompt:** `configs\starship.toml` — Tokyo Night prompt (or `starship-htb.toml`, `starship-matrix.toml`, `starship-kanagawa.toml`, `starship-ubuntu.toml`)
+---
 
-After editing a starship config, redeploy it: `theme <name>` does this automatically, or manually:
-```powershell
-Copy-Item configs\starship.toml ~\.config\starship.toml
-```
+## My Scripts
 
-## Quick Reference
+- **LitePSH** — PowerShell with modern CLI tools (eza, bat, fzf, ripgrep, fd, zoxide, micro, tealdeer, gh, starship), JetBrainsMono Nerd Font and five themes for Windows Terminal: `theme tokyo|htb|matrix|kanagawa|ubuntu`.
+- **Fastfetch** — Tree-style layout, nerd font icons.
+- **Claude Setup** — Claude Code global `CLAUDE.md`, Explore/maker agents, statusline ([claude-powerline](https://github.com/Owloops/claude-powerline)) and `cdsp` shortcut.
 
-Run `tools` anytime to see the full command reference guide.
+---
 
-**Navigation:**
-```powershell
-z docs       # Jump to frequent directories
-zi           # Interactive directory picker
-..           # Go up one directory
-```
+## Requirements
 
-**Files & Search:**
-```powershell
-ls           # List with icons (eza)
-ll           # Detailed list
-cat file.txt # Syntax-highlighted view (bat)
-fd pattern   # Fast file search
-rg pattern   # Fast text search
-Ctrl+R       # Fuzzy history search
-Ctrl+T       # Fuzzy file search
-y            # Yazi file manager (optional)
-```
+Windows 11 (or 10) with winget. The installer adds Git and PowerShell 7 if they're
+missing; Windows may ask once to approve those two. Everything else installs per user,
+and nothing runs as administrator.
 
-## License
+---
 
-MIT License - see [LICENSE](LICENSE) for details.
+<div align="center">
+MIT — <a href="https://github.com/reisset">Reisset</a>
+</div>

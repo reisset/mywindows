@@ -1,564 +1,106 @@
-﻿#Requires -Version 5.1
-<#
-.SYNOPSIS
-    MyPowerShell Installer - High-performance PowerShell environment for Windows
-.DESCRIPTION
-    Installs modern CLI tools and configurations inspired by MyBash for Linux.
-    Installs core CLI tools (starship, zoxide, fzf, eza, bat, fd, ripgrep) with multi-theme support
-.NOTES
-    Version: 2.2.0
-    No administrator privileges required
-#>
+# mywindows installer
+#   irm https://raw.githubusercontent.com/reisset/mywindows/main/install.ps1 | iex
+#
+# Clones the repo to ~\.local\share\mywindows and puts a `mywindows` command
+# in ~\.local\bin. Re-running is safe.
+#
+# A fresh machine runs this in Windows PowerShell 5.1 through iex: keep it
+# ASCII-only and 5.1-compatible, and never call exit (it would close the
+# window). MYWINDOWS_REPO overrides the clone URL, for testing.
 
-param(
-    [switch]$SkipConfirmation
-)
+& {
+    $ErrorActionPreference = 'Continue'
+    $Repo = if ($env:MYWINDOWS_REPO) { $env:MYWINDOWS_REPO } else { 'https://github.com/reisset/mywindows.git' }
+    $InstallDir = Join-Path $HOME '.local\share\mywindows'
+    $BinDir = Join-Path $HOME '.local\bin'
 
-# ============================================================================
-# Helper Functions
-# ============================================================================
+    function Info([string]$m) { Write-Host '[*] ' -ForegroundColor Cyan -NoNewline; Write-Host $m }
+    function Success([string]$m) { Write-Host '[+] ' -ForegroundColor Green -NoNewline; Write-Host $m }
 
-function Write-Status {
-    param(
-        [string]$Message,
-        [ValidateSet('Info', 'Success', 'Warning', 'Error')]
-        [string]$Type = 'Info'
-    )
-
-    $color = switch ($Type) {
-        'Info'    { 'Cyan' }
-        'Success' { 'Green' }
-        'Warning' { 'Yellow' }
-        'Error'   { 'Red' }
+    function Update-SessionPath {
+        $machine = [Environment]::GetEnvironmentVariable('Path', 'Machine')
+        $user = [Environment]::GetEnvironmentVariable('Path', 'User')
+        $env:Path = (@($machine, $user) | Where-Object { $_ }) -join ';'
     }
 
-    $prefix = switch ($Type) {
-        'Info'    { '[*]' }
-        'Success' { '[✓]' }
-        'Warning' { '[!]' }
-        'Error'   { '[✗]' }
+    # git clones the repo; PowerShell 7 runs the launcher and bundles. Both are
+    # machine-wide installs, so Windows may ask for approval (UAC) once.
+    function Install-Dependency([string]$Command, [string]$Id) {
+        if (Get-Command $Command -ErrorAction SilentlyContinue) { return }
+        if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+            throw "winget is missing: install 'App Installer' from the Microsoft Store, then re-run."
+        }
+        Info "Installing $Command..."
+        winget install --id $Id --exact --source winget --silent --disable-interactivity `
+            --accept-source-agreements --accept-package-agreements | Out-Null
+        Update-SessionPath
+        if (-not (Get-Command $Command -ErrorAction SilentlyContinue)) {
+            throw "$Command is still unavailable after installing it"
+        }
     }
 
-    Write-Host "$prefix $Message" -ForegroundColor $color
-}
-
-function Test-CommandExists {
-    param([string]$Command)
-    return $null -ne (Get-Command $Command -ErrorAction SilentlyContinue)
-}
-
-function Confirm {
-    param(
-        [string]$Message,
-        [bool]$DefaultYes = $true
-    )
-
-    if ($SkipConfirmation) { return $true }
-
-    $prompt = if ($DefaultYes) { "$Message [Y/n]" } else { "$Message [y/N]" }
-    $response = Read-Host $prompt
-
-    if ([string]::IsNullOrWhiteSpace($response)) {
-        return $DefaultYes
-    }
-
-    return $response -match '^[Yy]'
-}
-
-function Select-Theme {
-    param([string]$Message)
-
-    if ($SkipConfirmation) { return "tokyo" }
-
-    Write-Host "$Message" -ForegroundColor Cyan
-    Write-Host "  [1] Tokyo Night (default)" -ForegroundColor White
-    Write-Host "  [2] Hack The Box" -ForegroundColor White
-    Write-Host "  [3] Matrix" -ForegroundColor White
-    Write-Host "  [4] Kanagawa" -ForegroundColor White
-    Write-Host "  [5] Ubuntu" -ForegroundColor White
-    Write-Host "  [6] Skip" -ForegroundColor Gray
-    $response = Read-Host "Choose [1]"
-
-    switch ($response.Trim()) {
-        "2"     { return "htb" }
-        "3"     { return "matrix" }
-        "4"     { return "kanagawa" }
-        "5"     { return "ubuntu" }
-        "6"     { return "none" }
-        default { return "tokyo" }
-    }
-}
-
-function Install-WingetPackage {
-    param(
-        [string]$Id,
-        [string]$CommandName
-    )
-
-    if (Test-CommandExists $CommandName) {
-        Write-Status "$CommandName is already installed" -Type Success
+    # Prepend ~\.local\bin to the user PATH in the registry, keeping the value's
+    # type so %VARIABLE% entries stay unexpanded.
+    function Add-UserPath([string]$Dir) {
+        $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+        $raw = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+        if (($raw -split ';') -contains $Dir) { $key.Close(); return $false }
+        $kind = if ($raw) { $key.GetValueKind('Path') } else { [Microsoft.Win32.RegistryValueKind]::ExpandString }
+        $value = if ($raw) { "$Dir;$raw" } else { $Dir }
+        $key.SetValue('Path', $value, $kind)
+        $key.Close()
+        # SetEnvironmentVariable broadcasts the change, so terminals opened from
+        # now on see the new PATH without signing out
+        [Environment]::SetEnvironmentVariable('MYWINDOWS_PATH_REFRESH', '1', 'User')
+        [Environment]::SetEnvironmentVariable('MYWINDOWS_PATH_REFRESH', $null, 'User')
         return $true
     }
 
-    Write-Status "Installing $CommandName via winget..." -Type Info
     try {
-        $result = winget install --id $Id --source winget --accept-source-agreements --accept-package-agreements 2>&1
-        if ($LASTEXITCODE -eq 0) {
-            Write-Status "$CommandName installed successfully" -Type Success
-            return $true
-        } else {
-            Write-Status "winget install failed for $CommandName" -Type Warning
-            return $false
+        $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
+        if ($principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            throw 'Do not run as administrator. Use your normal user.'
         }
-    } catch {
-        Write-Status "Error installing $CommandName via winget: $_" -Type Warning
-        return $false
-    }
-}
 
-function Install-ScoopPackage {
-    param([string]$Name)
+        Install-Dependency 'git' 'Git.Git'
+        Install-Dependency 'pwsh' 'Microsoft.PowerShell'
 
-    if (Test-CommandExists $Name) {
-        Write-Status "$Name is already installed" -Type Success
-        return $true
-    }
-
-    if (-not (Test-CommandExists 'scoop')) {
-        Write-Status "Scoop not available, cannot install $Name" -Type Warning
-        return $false
-    }
-
-    Write-Status "Installing $Name via scoop..." -Type Info
-    try {
-        scoop install $Name 2>&1 | Out-Null
-        if ($LASTEXITCODE -eq 0) {
-            Write-Status "$Name installed successfully" -Type Success
-            return $true
-        } else {
-            Write-Status "Failed to install $Name via scoop" -Type Warning
-            return $false
-        }
-    } catch {
-        Write-Status "Error installing $Name via scoop: $_" -Type Error
-        return $false
-    }
-}
-
-# ============================================================================
-# Header
-# ============================================================================
-
-Clear-Host
-Write-Host ""
-Write-Host "╔═══════════════════════════════════════════════════════════════╗" -ForegroundColor Cyan
-Write-Host "║                                                               ║" -ForegroundColor Cyan
-Write-Host "║                    MyPowerShell Installer                     ║" -ForegroundColor Cyan
-Write-Host "║     High-Performance PowerShell Environment for Windows       ║" -ForegroundColor Cyan
-Write-Host "║                                                               ║" -ForegroundColor Cyan
-Write-Host "╚═══════════════════════════════════════════════════════════════╝" -ForegroundColor Cyan
-Write-Host ""
-
-# ============================================================================
-# 1. Pre-flight Checks
-# ============================================================================
-
-Write-Status "Running pre-flight checks..." -Type Info
-
-# Check PowerShell version
-$psVersion = $PSVersionTable.PSVersion
-if ($psVersion.Major -lt 5 -or ($psVersion.Major -eq 5 -and $psVersion.Minor -lt 1)) {
-    Write-Status "PowerShell 5.1 or higher is required (you have $($psVersion))" -Type Error
-    exit 1
-}
-
-if ($psVersion.Major -lt 7) {
-    Write-Status "PowerShell $($psVersion) detected. PowerShell 7+ is recommended for better performance." -Type Warning
-} else {
-    Write-Status "PowerShell $($psVersion) detected" -Type Success
-}
-
-# Get script directory
-$RepoDir = $PSScriptRoot
-Write-Status "Repository directory: $RepoDir" -Type Info
-
-# ============================================================================
-# 2. Scoop Installation (Required for some tools)
-# ============================================================================
-
-Write-Host ""
-Write-Status "Checking Scoop package manager..." -Type Info
-
-if (-not (Test-CommandExists 'scoop')) {
-    Write-Host ""
-    if (Confirm "Scoop package manager is not installed. Install it now?") {
-        try {
-            Write-Status "Installing Scoop..." -Type Info
-
-            # Set execution policy for current user
-            Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force -ErrorAction SilentlyContinue
-
-            # Install Scoop
-            Invoke-RestMethod get.scoop.sh | Invoke-Expression
-
-            if (Test-CommandExists 'scoop') {
-                Write-Status "Scoop installed successfully" -Type Success
+        # This checkout is a read-only mirror, so it is force-synced rather than
+        # merged: a plain pull cannot recover if the remote history is rewritten.
+        if (Test-Path (Join-Path $InstallDir '.git')) {
+            Info 'Updating mywindows...'
+            git -C $InstallDir remote set-url origin $Repo
+            if ((git -C $InstallDir rev-parse --is-shallow-repository) -eq 'true') {
+                git -C $InstallDir fetch --unshallow --prune --quiet origin
             } else {
-                Write-Status "Scoop installation may have failed. Some tools will be unavailable." -Type Warning
+                git -C $InstallDir fetch --prune --quiet origin
             }
-        } catch {
-            Write-Status "Failed to install Scoop: $_" -Type Error
-            Write-Status "Continuing without Scoop. Some tools may not be available." -Type Warning
-        }
-    } else {
-        Write-Status "Skipping Scoop installation. Some tools will be unavailable." -Type Warning
-    }
-} else {
-    Write-Status "Scoop is already installed" -Type Success
-}
-
-# ============================================================================
-# 3. Install Starship Prompt
-# ============================================================================
-
-Write-Host ""
-Write-Status "Installing Starship prompt..." -Type Info
-
-# Try winget first
-$wingetSuccess = $false
-if (Test-CommandExists 'winget') {
-    $wingetSuccess = Install-WingetPackage -Id "Starship.Starship" -CommandName "starship"
-}
-
-# Fall back to scoop if winget failed
-if (-not $wingetSuccess -and (Test-CommandExists 'scoop')) {
-    Write-Status "Falling back to scoop for Starship installation..." -Type Info
-    Install-ScoopPackage -Name "starship"
-}
-
-if (-not (Test-CommandExists 'starship')) {
-    Write-Status "Failed to install Starship. Prompt customization will not be available." -Type Error
-} else {
-    Write-Status "Starship is ready" -Type Success
-}
-
-# ============================================================================
-# 4. Install Tier 1 Tools (Core Navigation & File Tools)
-# ============================================================================
-
-Write-Host ""
-Write-Status "Installing Tier 1 tools (navigation & file tools)..." -Type Info
-
-# Track installation status
-$toolsInstalled = @()
-$toolsFailed = @()
-
-# Define tools to install
-$wingetTools = @(
-    @{Id = "ajeetdsouza.zoxide"; Name = "zoxide"; Description = "Smart cd replacement" },
-    @{Id = "junegunn.fzf"; Name = "fzf"; Description = "Fuzzy finder" },
-    @{Id = "eza-community.eza"; Name = "eza"; Description = "Modern ls" },
-    @{Id = "BurntSushi.ripgrep.MSVC"; Name = "rg"; Description = "Better grep" }
-)
-
-$scoopTools = @(
-    @{Name = "bat"; Description = "Modern cat with syntax highlighting" },
-    @{Name = "fd"; Description = "Better find" }
-)
-
-# Install via winget
-if (Test-CommandExists 'winget') {
-    Write-Host ""
-    Write-Status "Installing tools via winget..." -Type Info
-    foreach ($tool in $wingetTools) {
-        if (Install-WingetPackage -Id $tool.Id -CommandName $tool.Name) {
-            $toolsInstalled += $tool.Name
+            if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the repository.' }
+            git -C $InstallDir reset --hard --quiet origin/main
+            if ($LASTEXITCODE -ne 0) { throw 'Could not reset to origin/main.' }
         } else {
-            $toolsFailed += $tool.Name
-            Write-Status "Will try scoop for $($tool.Name) if available" -Type Warning
+            Info 'Cloning mywindows...'
+            if (Test-Path $InstallDir) { Remove-Item $InstallDir -Recurse -Force }
+            git clone --quiet $Repo $InstallDir
+            if ($LASTEXITCODE -ne 0) { throw 'Could not clone the repository.' }
         }
-    }
-} else {
-    Write-Status "winget not available, will use scoop for all tools" -Type Warning
-}
+        Success "Repository ready at $InstallDir"
 
-# Install via scoop (includes fallback for failed winget installs)
-if (Test-CommandExists 'scoop') {
-    Write-Host ""
-    Write-Status "Installing tools via scoop..." -Type Info
+        New-Item -ItemType Directory -Path $BinDir -Force | Out-Null
+        $shim = "@echo off`r`npwsh -NoProfile -ExecutionPolicy Bypass -File `"%USERPROFILE%\.local\share\mywindows\mywindows.ps1`" %*`r`n"
+        [IO.File]::WriteAllText((Join-Path $BinDir 'mywindows.cmd'), $shim, (New-Object Text.UTF8Encoding $false))
+        Success "Created $BinDir\mywindows.cmd"
 
-    # Add tools from failed winget installs
-    $allScoopTools = $scoopTools
-    foreach ($failedTool in $toolsFailed) {
-        $wingetTool = $wingetTools | Where-Object { $_.Name -eq $failedTool }
-        if ($wingetTool -and $wingetTool.Name -in @('zoxide', 'fzf', 'eza', 'ripgrep')) {
-            $scoopName = if ($failedTool -eq 'rg') { 'ripgrep' } else { $failedTool }
-            $allScoopTools += @{Name = $scoopName; Description = $wingetTool.Description }
-        }
-    }
+        if (Add-UserPath $BinDir) { Info "Added $BinDir to your PATH" }
+        if (($env:Path -split ';') -notcontains $BinDir) { $env:Path = "$BinDir;$env:Path" }
 
-    foreach ($tool in $allScoopTools) {
-        if (Install-ScoopPackage -Name $tool.Name) {
-            $toolsInstalled += $tool.Name
-        } else {
-            Write-Status "Failed to install $($tool.Name)" -Type Warning
-        }
-    }
-} else {
-    Write-Status "Scoop not available, some tools could not be installed" -Type Warning
-}
-
-# ============================================================================
-# 5. Install PowerShell Modules
-# ============================================================================
-
-Write-Host ""
-Write-Status "Installing PowerShell modules..." -Type Info
-
-$modules = @(
-    @{Name = "PSReadLine"; MinVersion = "2.2.0"; Description = "Enhanced readline with inline history prediction (ghost text)" },
-    @{Name = "PSFzf";      MinVersion = $null;   Description = "FZF integration for PowerShell (Ctrl+R, Ctrl+T)" }
-)
-
-foreach ($module in $modules) {
-    $installed = Get-Module -ListAvailable -Name $module.Name | Sort-Object Version -Descending | Select-Object -First 1
-    $needsInstall = -not $installed
-    if ($installed -and $module.MinVersion -and $installed.Version -lt [Version]$module.MinVersion) {
-        Write-Status "$($module.Name) $($installed.Version) installed but $($module.MinVersion)+ required — upgrading..." -Type Warning
-        $needsInstall = $true
-    }
-
-    if (-not $needsInstall) {
-        Write-Status "$($module.Name) $($installed.Version) is already installed" -Type Success
-    } else {
-        Write-Status "Installing $($module.Name)..." -Type Info
-        try {
-            Install-Module $module.Name -Scope CurrentUser -Force -AllowClobber -ErrorAction Stop
-            Write-Status "$($module.Name) installed successfully" -Type Success
-        } catch {
-            Write-Status "Failed to install $($module.Name): $_" -Type Warning
-        }
-    }
-}
-
-# ============================================================================
-# 6. Install Optional Tools (prompted)
-# ============================================================================
-
-Write-Host ""
-Write-Status "Optional tools enhance your experience but aren't required." -Type Info
-
-# Yazi - Modern terminal file manager (dependency: ripgrep, fzf, zoxide)
-if (Confirm "Install yazi file manager? (Modern TUI file browser)" -DefaultYes $false) {
-    Install-ScoopPackage "yazi" | Out-Null
-}
-
-# ============================================================================
-# 7. Install Nerd Font (JetBrainsMono)
-# ============================================================================
-
-Write-Host ""
-if (Confirm "Install JetBrainsMono Nerd Font? (Required for icons)") {
-    if (Test-CommandExists 'scoop') {
-        Write-Status "Adding nerd-fonts bucket to scoop..." -Type Info
-        scoop bucket add nerd-fonts 2>&1 | Out-Null
-
-        Write-Status "Installing JetBrainsMono Nerd Font..." -Type Info
-        scoop install JetBrainsMono-NF 2>&1 | Out-Null
-
-        if ($LASTEXITCODE -eq 0) {
-            Write-Status "JetBrainsMono Nerd Font installed successfully" -Type Success
-            Write-Status "Note: You may need to restart Windows Terminal to see the font" -Type Info
-        } else {
-            Write-Status "Failed to install Nerd Font. You can install manually from https://www.nerdfonts.com/" -Type Warning
-        }
-    } else {
-        Write-Status "Scoop not available. Install Nerd Font manually from https://www.nerdfonts.com/" -Type Warning
-    }
-} else {
-    Write-Status "Skipping Nerd Font installation. Icons may not display correctly." -Type Info
-}
-
-# ============================================================================
-# 8. Configure Windows Terminal (if installed)
-# ============================================================================
-
-Write-Host ""
-$wtSettingsPath = Get-ChildItem "$env:LOCALAPPDATA\Packages\Microsoft.WindowsTerminal_*\LocalState\settings.json" -ErrorAction SilentlyContinue | Select-Object -First 1
-
-if ($wtSettingsPath) {
-    Write-Status "Windows Terminal detected at: $($wtSettingsPath.FullName)" -Type Info
-
-    try {
-        # Read current settings
-        $wtSettings = Get-Content $wtSettingsPath.FullName -Raw | ConvertFrom-Json
-
-        # Read our theme config
-        $themeConfig = Get-Content (Join-Path $RepoDir "configs\windows-terminal.json") -Raw | ConvertFrom-Json
-
-        # Always register all available schemes (just adds options, doesn't change active theme)
-        if (-not $wtSettings.schemes) {
-            $wtSettings | Add-Member -MemberType NoteProperty -Name "schemes" -Value @() -Force
-        }
-
-        # Register/update schemes from our config (always sync so color edits take effect)
-        foreach ($scheme in $themeConfig.schemes) {
-            $existing = $wtSettings.schemes | Where-Object { $_.name -eq $scheme.name }
-            if ($existing) {
-                # Replace to pick up any color changes
-                $wtSettings.schemes = @($wtSettings.schemes | Where-Object { $_.name -ne $scheme.name }) + $scheme
-                Write-Status "Updated $($scheme.name) color scheme" -Type Success
-            } else {
-                $wtSettings.schemes += $scheme
-                Write-Status "Registered $($scheme.name) color scheme" -Type Success
-            }
-        }
-
-        # Save after registering schemes
-        $wtSettings | ConvertTo-Json -Depth 10 | Set-Content $wtSettingsPath.FullName -Encoding UTF8 -Force
-
-        # Ask which theme to activate
-        $activeTheme = Select-Theme "Which theme would you like to activate?"
-
-        if ($activeTheme -ne "none") {
-            $schemeName = switch ($activeTheme) {
-                "htb"      { "Hack The Box" }
-                "matrix"   { "Matrix" }
-                "kanagawa" { "Kanagawa" }
-                "ubuntu"   { "Ubuntu" }
-                default    { "Tokyo Night" }
-            }
-
-            # Update default profile settings
-            if (-not $wtSettings.profiles.defaults) {
-                $wtSettings.profiles | Add-Member -MemberType NoteProperty -Name "defaults" -Value ([PSCustomObject]@{}) -Force
-            }
-
-            # Set color scheme
-            $wtSettings.profiles.defaults | Add-Member -MemberType NoteProperty -Name "colorScheme" -Value $schemeName -Force
-
-            # Set font
-            if (-not $wtSettings.profiles.defaults.font) {
-                $wtSettings.profiles.defaults | Add-Member -MemberType NoteProperty -Name "font" -Value ([PSCustomObject]@{}) -Force
-            }
-            $wtSettings.profiles.defaults.font | Add-Member -MemberType NoteProperty -Name "face" -Value "JetBrainsMono Nerd Font" -Force
-            $wtSettings.profiles.defaults.font | Add-Member -MemberType NoteProperty -Name "size" -Value 15 -Force
-
-            # Set padding
-            $wtSettings.profiles.defaults | Add-Member -MemberType NoteProperty -Name "padding" -Value "10" -Force
-
-            # Save settings
-            $wtSettings | ConvertTo-Json -Depth 10 | Set-Content $wtSettingsPath.FullName -Encoding UTF8 -Force
-            Write-Status "Windows Terminal activated: $schemeName" -Type Success
-        } else {
-            Write-Status "Skipping theme activation (use 'theme htb' or 'theme tokyo' anytime to switch)" -Type Info
-        }
+        Write-Host ''
+        Success 'Installation complete!'
+        Write-Host ''
+        Info "Run 'mywindows' to open the menu, or 'mywindows --help'"
+        Write-Host ''
     } catch {
-        Write-Status "Failed to configure Windows Terminal: $_" -Type Warning
-        Write-Status "You can manually merge configs\windows-terminal.json into your settings" -Type Info
+        Write-Host '[x] ' -ForegroundColor Red -NoNewline
+        Write-Host $_.Exception.Message
     }
-} else {
-    Write-Status "Windows Terminal not detected. Skipping theme configuration." -Type Info
-    Write-Status "Install Windows Terminal: winget install Microsoft.WindowsTerminal" -Type Info
 }
-
-# ============================================================================
-# 9. Deploy Configuration Files
-# ============================================================================
-
-Write-Host ""
-Write-Status "Deploying configuration files..." -Type Info
-
-# Create .config directory if it doesn't exist
-$configDir = "$env:USERPROFILE\.config"
-if (-not (Test-Path $configDir)) {
-    New-Item -ItemType Directory -Path $configDir -Force | Out-Null
-    Write-Status "Created $configDir" -Type Success
-}
-
-# Copy the starship config for the selected theme (falls back to tokyo/default)
-$starshipFileMap = @{
-    "htb"      = "starship-htb.toml"
-    "matrix"   = "starship-matrix.toml"
-    "kanagawa" = "starship-kanagawa.toml"
-    "ubuntu"   = "starship-ubuntu.toml"
-}
-$starshipFile = if ($starshipFileMap.ContainsKey($activeTheme)) { $starshipFileMap[$activeTheme] } else { "starship.toml" }
-$starshipSource = Join-Path $RepoDir "configs\$starshipFile"
-$starshipDest = Join-Path $configDir "starship.toml"
-
-Copy-Item $starshipSource $starshipDest -Force
-Write-Status "Starship config deployed to $starshipDest" -Type Success
-
-# ============================================================================
-# 10. Setup PowerShell Profile
-# ============================================================================
-
-Write-Host ""
-Write-Status "Setting up PowerShell profile..." -Type Info
-
-# Ensure $PROFILE exists
-if (-not (Test-Path $PROFILE)) {
-    $profileDir = Split-Path $PROFILE -Parent
-    if (-not (Test-Path $profileDir)) {
-        New-Item -ItemType Directory -Path $profileDir -Force | Out-Null
-    }
-    New-Item -ItemType File -Path $PROFILE -Force | Out-Null
-    Write-Status "Created new profile at $PROFILE" -Type Success
-}
-
-# Add hook to source our profile
-$profileSource = Join-Path $RepoDir "scripts\profile.ps1"
-$hookLine = ". `"$profileSource`""
-
-$existingContent = Get-Content $PROFILE -Raw -ErrorAction SilentlyContinue
-if (-not $existingContent -or $existingContent -notlike "*$profileSource*") {
-    $hookComment = @"
-
-# ============================================================================
-# MyPowerShell Configuration
-# ============================================================================
-$hookLine
-"@
-    Add-Content -Path $PROFILE -Value $hookComment
-    Write-Status "Added MyPowerShell hook to profile" -Type Success
-} else {
-    Write-Status "MyPowerShell hook already exists in profile" -Type Info
-}
-
-# ============================================================================
-# 11. Installation Complete
-# ============================================================================
-
-Write-Host ""
-Write-Host "╔═══════════════════════════════════════════════════════════════╗" -ForegroundColor Green
-Write-Host "║                                                               ║" -ForegroundColor Green
-Write-Host "║                  Installation Complete! ✓                     ║" -ForegroundColor Green
-Write-Host "║                                                               ║" -ForegroundColor Green
-Write-Host "╚═══════════════════════════════════════════════════════════════╝" -ForegroundColor Green
-Write-Host ""
-
-Write-Host "What was installed:" -ForegroundColor Cyan
-Write-Host "  Core Tools:" -ForegroundColor White
-Write-Host "    • Starship prompt (minimal config)" -ForegroundColor Gray
-Write-Host "    • zoxide - Smart directory navigation (z/zi)" -ForegroundColor Gray
-Write-Host "    • fzf + PSFzf - Fuzzy finder (Ctrl+R, Ctrl+T)" -ForegroundColor Gray
-Write-Host "    • eza - Modern ls with icons (ls/ll/la/lt)" -ForegroundColor Gray
-Write-Host "    • bat - Syntax-highlighted cat" -ForegroundColor Gray
-Write-Host "    • fd - Fast file finder" -ForegroundColor Gray
-Write-Host "    • ripgrep - Fast grep (rg)" -ForegroundColor Gray
-Write-Host ""
-Write-Host "  Optional Tools:" -ForegroundColor White
-Write-Host "    • yazi - Terminal file manager (y)" -ForegroundColor Gray
-Write-Host ""
-Write-Host "  Visual Enhancements:" -ForegroundColor White
-Write-Host "    • JetBrainsMono Nerd Font (if installed)" -ForegroundColor Gray
-Write-Host "    • Windows Terminal Tokyo Night theme (if configured)" -ForegroundColor Gray
-Write-Host ""
-Write-Host "Next steps:" -ForegroundColor Cyan
-Write-Host "  1. Restart your terminal or run: " -ForegroundColor Gray -NoNewline
-Write-Host ". `$PROFILE" -ForegroundColor Yellow
-Write-Host "  2. Check out README.md for complete documentation" -ForegroundColor Gray
-Write-Host ""
-Write-Host "Profile location: $PROFILE" -ForegroundColor DarkGray
-Write-Host ""

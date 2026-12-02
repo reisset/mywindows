@@ -1,0 +1,63 @@
+name: Lint
+
+# Pushing to main is the release: every machine picks the change up at its
+# next `mywindows update`, so catch broken scripts before they land.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: PowerShell syntax
+        run: |
+          $bad = 0
+          foreach ($f in git ls-files '*.ps1') {
+            $errors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $f), [ref]$null, [ref]$errors)
+            foreach ($e in $errors) {
+              Write-Host "::error file=$f,line=$($e.Extent.StartLineNumber)::$($e.Message)"
+              $bad++
+            }
+          }
+          exit [int]($bad -gt 0)
+
+      # Windows PowerShell 5.1 reads a BOM-less script as ANSI, which mangles
+      # anything non-ASCII. The bootstrap runs through `irm | iex` on 5.1, so it
+      # must stay plain ASCII.
+      - name: Encoding
+        run: |
+          $bad = 0
+          foreach ($f in git ls-files '*.ps1') {
+            $b = [IO.File]::ReadAllBytes((Resolve-Path $f))
+            $bom = $b.Length -ge 3 -and $b[0] -eq 0xEF -and $b[1] -eq 0xBB -and $b[2] -eq 0xBF
+            $nonAscii = [bool]($b | Select-Object -Skip ([int]$bom * 3) | Where-Object { $_ -gt 127 } | Select-Object -First 1)
+            if ($f -in 'install.ps1', 'uninstall.ps1' -and ($nonAscii -or $bom)) {
+              Write-Host "::error file=$f::the bootstrap must be plain ASCII without a BOM"; $bad++
+            } elseif ($nonAscii -and -not $bom) {
+              Write-Host "::error file=$f::non-ASCII script without a UTF-8 BOM"; $bad++
+            }
+          }
+          exit [int]($bad -gt 0)
+
+      - name: PSScriptAnalyzer
+        run: |
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          # Write-Host is the UI; Invoke-Expression runs scoop's official installer;
+          # the profile swallows errors on purpose (startup must never fail)
+          $exclude = 'PSAvoidUsingWriteHost', 'PSAvoidUsingInvokeExpression', 'PSAvoidUsingEmptyCatchBlock',
+                     'PSUseShouldProcessForStateChangingFunctions', 'PSUseSingularNouns'
+          $results = foreach ($f in git ls-files '*.ps1') {
+            Invoke-ScriptAnalyzer -Path $f -Severity Warning, Error -ExcludeRule $exclude
+          }
+          foreach ($r in $results) {
+            Write-Host "::error file=$($r.ScriptPath),line=$($r.Line)::$($r.RuleName): $($r.Message)"
+          }
+          exit [int]([bool]$results)

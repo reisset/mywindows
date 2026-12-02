@@ -1,110 +1,62 @@
 # Security Policy
 
-MyPowerShell is a PowerShell environment configuration tool that downloads and installs third-party software from the internet. This document outlines the security measures implemented and considerations for users.
+mywindows installs third-party software and edits per-user configuration. This page
+lists exactly what it touches, so you can decide whether to trust it.
 
-## Security Measures
+## What gets installed, and from where
 
-### 1. Package Manager Security
-All tools are installed via trusted package managers:
-- **winget**: Microsoft's official Windows package manager
-- **scoop**: Community-maintained package manager with verified manifests
-- **PowerShell Gallery**: Official Microsoft module repository (PSFzf)
+- **winget** (Microsoft's package manager) is the first choice for every tool.
+- **scoop** (community manifests) is the fallback, and the source of bat, fd and the
+  JetBrainsMono Nerd Font. The LitePSH installer offers to install scoop itself.
+- **PowerShell Gallery**: the PSReadLine and PSFzf modules.
+- **npm**: `@owloops/claude-powerline` (Claude bundle), pinned to major version 1 and
+  refused if it needs a newer Node.js than the one installed.
+- **GitHub**: the bootstrap clones this repository; `mywindows update` fetches from it.
 
-The installer:
-- Uses only official package manager commands
-- Does **not** download executables directly
-- Verifies package existence before installation
-- Falls back to scoop if winget fails
+No executables are downloaded directly.
 
-### 2. No Administrator Privileges Required
-- **User-Level Installation**: All tools install to user directories (`~\scoop\`)
-- **No UAC Prompts**: Installation runs without elevation
-- **Profile Modification**: Only modifies user's PowerShell profile (`$PROFILE`)
-- **Config Files**: Deployed to user's home directory (`~\.config\`)
+## Privileges
 
-### 3. Error Handling Strategy
-- **Pragmatic Approach**: Warns on errors but continues installation
-- **Graceful Degradation**: Missing tools are skipped, not fatal
-- **Status Reporting**: Clear feedback on success/failure for each component
-- **Non-Destructive**: Existing configurations are overwritten but not deleted
+- Nothing runs as administrator: the bootstrap and the launcher (menu, `install`,
+  `uninstall`, `update`) refuse to run elevated.
+- The bootstrap installs **Git** and **PowerShell 7** through winget when they are
+  missing. Those two are machine-wide installers, so Windows may show a UAC prompt for
+  them once. Everything else installs per user.
 
-### 4. Code Quality
-- **UTF-8 Encoding**: All scripts use UTF-8 with BOM for PowerShell compatibility
-- **Error Action Preference**: Uses `-ErrorAction SilentlyContinue` for optional features
-- **Input Validation**: User responses validated before use
-- **Quoted Paths**: All file paths properly quoted to handle spaces
+## What gets modified
 
-### 5. Configuration File Safety
-- **Automatic Overwrites**: Configs overwrite existing files without prompting (by design)
-- **Version Control**: Tracked in git for easy rollback
-- **Cross-Platform Configs**: starship.toml and delta.gitconfig copied from MyBash
-- **JSON Merging**: Windows Terminal settings are merged, not replaced
+| Where | What | Bundle |
+|-------|------|--------|
+| `~\.local\share\mywindows` | The installed copy of this repo, force-synced by `update` | bootstrap |
+| `~\.local\bin\mywindows.cmd` | The `mywindows` command | bootstrap |
+| User `PATH` | `~\.local\bin` is prepended if missing | bootstrap |
+| `$PROFILE` | A `# LitePSH` block and a `# Claude Code shortcut` block | LitePSH, Claude |
+| Execution policy | CurrentUser set to RemoteSigned, only if scripts can't run | LitePSH |
+| `~\.local\share\litepsh` | Profile stub (the install marker) | LitePSH |
+| `~\.config\starship.toml` | Prompt theme | LitePSH |
+| Windows Terminal `settings.json` | Five color schemes, default scheme, font, padding (merged, other keys kept) | LitePSH |
+| `~\.config\fastfetch\config.jsonc` | Config; a hand-written one is backed up first | Fastfetch |
+| `~\.claude\CLAUDE.md`, `~\.claude\agents\` | Global instructions and agents; an edited `CLAUDE.md` is backed up first | Claude |
+| `~\.claude\settings.json` | `statusLine` and `env.CLAUDE_CODE_SUBAGENT_MODEL` (merged, other keys kept) | Claude |
+| `~\.config\claude-powerline\config.json` | Statusline look | Claude |
 
-## Security Considerations for Users
+Every bundle has an uninstaller that reverses its own changes. Questions that remove
+tools or settings default to **no**.
 
-### Trust Chain
+## Recommended practice
 
-This installer relies on the security of:
-- **winget/scoop**: Package manager integrity and manifest verification
-- **GitHub**: For hosting this repository
-- **PowerShell Gallery**: For PSFzf module
-- **HTTPS/TLS**: For secure transmission
-- **DNS**: For domain name resolution
-
-### Recommended Practices
-
-1. **Review Before Running**: Always read `install.ps1` before executing
-2. **Run on Trusted Networks**: Avoid running installer on untrusted/public networks
-3. **Backup Profile**: Backup existing `$PROFILE` before installation
-   ```powershell
-   Copy-Item $PROFILE "$PROFILE.backup"
-   ```
-4. **Git Tracking**: Keep mypowershell directory in git for easy rollback
-
-### What the Installer Modifies
-
-- **PowerShell Profile**: Adds MyPowerShell hook to `$PROFILE`
-- **Config Files**: Deploys to `~\.config\` (starship.toml)
-- **Windows Terminal**: Merges Tokyo Night theme into settings.json
-- **Git Config**: Optionally includes delta.gitconfig (user prompted)
-- **Environment**: No system PATH modifications (scoop handles this)
-
-## Known Limitations
-
-1. **Package Manager Trust**: Security depends on winget/scoop manifest integrity
-2. **Third-Party Tools**: Security depends on upstream projects (starship, zoxide, etc.)
-3. **Auto-Overwrite**: Configs overwrite without confirmation (intentional design choice)
-4. **Windows Terminal Detection**: Auto-detects WT settings path (may fail on non-standard installations)
+1. Read `install.ps1` before piping it into `iex`, or clone the repo and run it locally.
+2. Back up your profile first if it holds anything you care about:
+   `Copy-Item $PROFILE "$PROFILE.backup"`.
+3. Personal additions belong in `$PROFILE`, not in the installed copy: `update` resets
+   the copy to GitHub's `main` branch.
 
 ## Privacy
 
-MyPowerShell does **not**:
-- Send telemetry or analytics
-- Connect to external servers (except package managers during installation)
-- Collect user data
-- Modify system-level settings
-- Require online activation
+mywindows sends no telemetry and contacts nothing besides the package sources above and
+GitHub. Individual tools may have their own telemetry; see their documentation.
 
-Individual tools (starship, zoxide, etc.) may have their own telemetry - consult their documentation.
+## Reporting a vulnerability
 
-## Reporting Security Issues
-
-If you discover a security vulnerability in MyPowerShell:
-
-1. **Do NOT** open a public GitHub issue
-2. Email: nick.tessier@proton.me
-3. Include:
-   - Description of the vulnerability
-   - Steps to reproduce
-   - Potential impact
-   - Suggested fix (if available)
-
-## Additional Resources
-
-- [PowerShell Security Best Practices](https://docs.microsoft.com/en-us/powershell/scripting/security/security-best-practices)
-- [Scoop Security](https://github.com/ScoopInstaller/Scoop/wiki/Security)
-- [Winget Security](https://learn.microsoft.com/en-us/windows/package-manager/winget/)
-
-## Disclaimer
-
-This software is provided "as is" without warranty of any kind. Users install and use this software at their own risk. Always review code before executing scripts, especially those that modify your shell environment.
+Please don't open a public issue. Email nick.tessier@proton.me with a description, steps
+to reproduce, and the impact.

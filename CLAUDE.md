@@ -2,204 +2,111 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
----
+## Project Context
 
-## Project Overview
+mywindows (formerly MyPowerShell) is a personal set of PowerShell script bundles for setting up fresh Windows machines, with a small launcher (`mywindows.ps1`) for a menu and CLI. It is the Windows sibling of [mypctools](https://github.com/reisset/mypctools) and follows the same design: bootstrap a machine, install a few bundles, then largely leave it alone. Favour future-proofing, unattended operation and fewer moving parts over features.
 
-**MyPowerShell** is a high-performance PowerShell environment for Windows 11. It enhances the PowerShell experience with modern CLI tools while preserving muscle memory for standard commands.
+## UI/UX Principles
 
-**Version**: v2.2.0
-**Repository**: https://github.com/reisset/mypowershell
-**License**: MIT
+Default to minimal and concise for all UI text. Never add verbose descriptions to standard menu items. Less is more. No emojis unless asked.
 
-## Philosophy
+## Workflow
 
-- **Learning-First**: Modern tools enhance PowerShell, but standard commands remain untouched
-- **Performance**: ~28-32ms warm profile load time (optimized through v2.0.1)
-- **Pragmatic Error Handling**: Warns on errors but continues installation
-- **No Admin Required**: All tools install to user directories via Scoop/winget
-- **Muscle Memory Safe**: Works on vanilla systems - you won't get lost
+When implementing UI changes from a plan, show a preview of text content (labels, menu items, copy) BEFORE writing code. Ask for approval on wording before implementing.
 
-## File Structure
+## Architecture
 
 ```
-mypowershell/
-├── install.ps1                  # Main installer (winget/scoop)
-├── uninstall.ps1                # Comprehensive uninstaller
-├── scripts/
-│   ├── profile.ps1             # Main profile (starship, zoxide, fzf)
-│   ├── aliases.ps1             # Tool aliases (eza, bat, fd, rg) + theme switcher
-│   └── switch-theme.ps1        # Theme switcher (deploys starship + updates WT scheme)
-├── configs/
-│   ├── starship.toml           # Starship prompt config (Tokyo Night)
-│   ├── starship-htb.toml       # Starship prompt config (Hack The Box)
-│   ├── starship-matrix.toml    # Starship prompt config (Matrix)
-│   ├── starship-kanagawa.toml  # Starship prompt config (Kanagawa)
-│   └── windows-terminal.json   # WT theme fragment (all 4 schemes + JetBrainsMono 15pt)
-├── docs/
-│   └── TOOLS.md                # Quick reference guide
-├── README.md                   # User documentation
-├── SECURITY.md                 # Security policy
-├── CHANGELOG.md                # Version history
-├── LICENSE                     # MIT License
-└── CLAUDE.md                   # This file
+mywindows/
+├── mywindows.ps1               # Launcher: menu, CLI, update
+├── install.ps1                 # Bootstrap (irm | iex): Git + pwsh 7, clone, shim, PATH
+├── uninstall.ps1               # Removes the installed copy and the shim
+├── scripts/                    # Bundles, each with install.ps1 / uninstall.ps1
+│   ├── litepsh/                # Profile (litepsh.ps1), tools, Nerd Font, WT themes (wt.ps1, theme.ps1)
+│   ├── fastfetch/              # Fastfetch config
+│   └── claude/                 # CLAUDE.global.md, agents, claude-powerline config, cdsp
+├── lib/
+│   ├── print.ps1               # Write-Status/Ok/Warn/Err, Confirm-Choice, Select-Option, Test-NonInteractive
+│   ├── pkg.ps1                 # Install-Tool (winget → scoop), Initialize-Scoop, Update-SessionPath
+│   └── files.ps1               # Copy-ConfigFile, Read/Write-JsonFile, Add/Remove-ProfileBlock
+└── .github/workflows/lint.yml  # Parse + encoding + PSScriptAnalyzer on every push to main
 ```
 
-## Tools Installed
+## Key Patterns
 
-### Core Tools
-- **Starship**: Fast, git-aware prompt (minimal config)
-- **zoxide**: Smart directory navigation (`z`, `zi`)
-- **fzf + PSFzf**: Fuzzy finder (Ctrl+R for history, Ctrl+T for files)
-- **eza**: Modern ls with icons (`ls`, `ll`, `la`, `lt`)
-- **bat**: Syntax-highlighted cat
-- **fd**: Fast file finder (aliased to `find`)
-- **ripgrep**: Fast text search (`rg`, aliased to `grep`)
+**Adding a bundle**: create `scripts/<name>/install.ps1` (and optionally `uninstall.ps1`), then add one line to `$Bundles` in `mywindows.ps1`. Set autosync to `yes` only for bundles that are safe to re-run silently; leave `no` for bundles with prompts or big installs.
 
-### Optional Tools
-- **yazi**: Terminal file manager (`y`)
+**Bundle scripts**: dot-source `lib/*.ps1` via `$Root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent`. Exit non-zero on failure; the launcher reports it and carries on. Prompts go through `Confirm-Choice` / `Select-Option`, which take their default when headless. Use the `$code = Main; exit [int]($code | Select-Object -Last 1)` ending so stray pipeline output can't break the exit code.
 
-### Visual Enhancements
-- **JetBrainsMono Nerd Font**: Installed via scoop nerd-fonts bucket
-- **Five Themes**: tokyo, htb, matrix, kanagawa, ubuntu — all registered in Windows Terminal on install
-- **OS Icon**: Windows Nerd Font glyph in prompt (`󰍲`, nf-md-windows)
+**Installing tools**: always `Install-Tool -Name <command> -Winget <id> -Scoop <pkg>`, never raw winget/scoop. It refreshes PATH from the registry before and after installing, so a tool is usable at once.
 
-## Key Design Decisions
+**JSON files we merge into** (Windows Terminal, Claude Code settings): `Read-JsonFile` throws on invalid JSON, so a broken file is never overwritten; `Set-JsonProperty` keeps existing keys in place; `Write-JsonFile` writes UTF-8 without a BOM.
 
-1. **No Terminal-Icons module**: Removed due to ~450ms startup penalty
-2. **Font Size**: 15pt (user preference, 12pt was too small)
-3. **PSFzf Lazy-Loading**: Module loads only when Ctrl+R or Ctrl+T pressed
-4. **Config Overwrites**: Automatic without prompting (for repeatability)
-5. **Yazi Wrapper**: Allows directory changes after exiting file manager
-6. **Deployed Config**: Starship reads from `~\.config\starship.toml`, not the repo copy
-7. **Multi-Theme System**: Five themes (tokyo/htb/matrix/kanagawa/ubuntu) via `theme <name>` alias. Each theme has its own `configs/starship-<name>.toml`. `switch-theme.ps1` deploys the starship config AND syncs the WT color scheme from `configs/windows-terminal.json` (so color edits take effect on next `theme` call without reinstalling). Installer always registers all schemes unconditionally — only theme activation is prompted.
+**`$PROFILE`**: only through `Add-ProfileBlock` / `Remove-ProfileBlock` (a `# <Name>` marker line plus one line), which keep the file's BOM state.
 
-## Profile Structure & Architecture
+## Design Decisions
 
-The profile loads in this order:
+**No compiled launcher, no release step**: the launcher lives in the repo, so updating the repo updates everything. PowerShell parses the whole script before running it, so `update` can rewrite `mywindows.ps1` mid-run.
 
-1. **Batch Tool Check** (`profile.ps1`) - All tools checked once and stored in `$script:ToolsAvailable` hashtable
-2. **Aliases** (`scripts/aliases.ps1`) - Tool shortcuts and functions (uses cached `$ToolsAvailable`)
-3. **Starship** - Prompt initialization (cached init script from `$env:TEMP\mypowershell-starship-init.ps1`)
-4. **Zoxide** - Smart directory navigation (cached init script from `$env:TEMP\mypowershell-zoxide-init.ps1`)
-5. **PSReadLine** - Inline history prediction (ghost text)
-6. **PSFzf** - Lazy-loaded on Ctrl+R/Ctrl+T
-7. **Yazi Wrapper** - File manager function (if installed)
+**Installed copy is a mirror, never merged**: the bootstrap clones to `~\.local\share\mywindows` and writes `~\.local\bin\mywindows.cmd`. `mywindows update` force-syncs that clone (fetch, unshallow if needed, `reset --hard origin/main`). `update` refuses to run anywhere else, so it can't wipe a dev checkout. Running `.\mywindows.ps1` from a checkout uses that checkout's scripts, which is how to test changes. `MYWINDOWS_REPO` overrides the bootstrap's clone URL for testing.
 
-### Key Architecture Details
+**PowerShell 7 for everything but the bootstrap**: the shim runs `pwsh`, and bundles run in a child `pwsh -NoProfile -ExecutionPolicy Bypass -File` for clean exit codes. The bootstrap runs on a fresh machine's Windows PowerShell 5.1 through `iex`, so it stays ASCII-only, 5.1-compatible, wrapped in `& { }`, and never calls `exit`.
 
-**Tool Availability Caching** (v1.1.0): Instead of calling `Get-Command` multiple times across profile.ps1 and aliases.ps1, all tools are checked once at startup and stored in `$script:ToolsAvailable`. This hashtable is accessible to aliases.ps1, saving ~150ms.
+**No symlinks**: they need admin or Developer Mode. The LitePSH profile is dot-sourced straight from the repo, so `update` changes it live (the flip side: local edits to it are wiped; personal additions belong in `$PROFILE`). Other configs are copied, and AutoSync re-copies them on `update`.
 
-**Batch Get-Command Optimization** (v1.2.0): Single `Get-Command` call for all tools instead of 9 individual calls. Results are looped to build `$ToolsAvailable` hashtable. Includes Windows `.exe` extension handling for compatibility.
+**Never elevated**: the launcher refuses an admin shell for menu/install/uninstall/update (scoop refuses admin, and per-user files written as admin get the wrong owner). The bootstrap only triggers UAC through winget for Git and PowerShell 7.
 
-**Init Script Caching** (v1.1.0): `starship init powershell` and `zoxide init powershell` spawn external processes, which is slow. Their output is cached to `$env:TEMP\mypowershell-*-init.ps1` files. Cache regenerates every 7 days or if missing, saving ~100ms per shell startup.
+**Headless is signalled explicitly**: `Test-NonInteractive` is true when `MYWINDOWS_NONINTERACTIVE=1` **or** stdin is redirected. The CLI has a console but must not ask; `update` re-runs AutoSync bundles with stdin redirected.
 
-**Lazy-Loading PSFzf** (v1.1.0): The PSFzf module only loads when Ctrl+R or Ctrl+T is pressed. Custom keybindings call `Initialize-PSFzf` which imports the module on first use.
+**Encoding**: a `.ps1` containing non-ASCII must start with a UTF-8 BOM (Windows PowerShell 5.1 reads BOM-less files as ANSI). CI enforces it.
 
-**.NET File APIs** (v1.2.0): Uses faster .NET methods (`[System.IO.File]::Exists()`, `GetLastWriteTime()`, `ReadAllLines()`) instead of PowerShell cmdlets for file operations, saving ~10-20ms.
+**Install markers**: a bundle is installed when its marker path (relative to `$HOME`) exists. LitePSH's marker is its stub, `~\.local\share\litepsh\litepsh.ps1`, which dot-sources the repo's `litepsh.ps1` if it exists; `$PROFILE` only references the stub, so the hook survives moving between a dev checkout and the mirror.
 
-## Performance Metrics
+**Claude statusline is claude-powerline**: npm-installed (`npm.cmd`, not `npm`, which hits `npm.ps1` and the execution policy) into the default per-user prefix `%APPDATA%\npm`, pinned `@1` with `--engine-strict`, smoke-tested with `'{}' |` before `settings.json` points at it. The command is the quoted forward-slash path to `claude-powerline.cmd`, which works from both cmd and Git Bash. Kept on purpose for its look; Node is the accepted price. A machine's own `~\.claude\claude-powerline.json` (from `/powerline`) takes precedence over the stock config. Uninstall only removes `statusLine` if it still points at claude-powerline.
 
-- **Warm boot**: ~28-32ms | **Cold boot**: ~190-210ms
-- Tool check: 1 cached `Get-Command` batch (8 tools, 7-day TTL at `$env:TEMP\mypowershell-tools.json`)
-- Init scripts: cached to `$env:TEMP\mypowershell-{starship,zoxide}-init.ps1`, 7-day TTL
-- File operations: .NET APIs (`[System.IO.File]::Exists()`, `GetLastWriteTime()`, `ReadAllLines()`)
+**Global CLAUDE.md and agents live in the repo**: `scripts/claude/CLAUDE.global.md` installs to `~\.claude\CLAUDE.md` (not named `CLAUDE.md` here, or Claude Code would load it as this repo's memory). A locally edited copy is moved to `.backup.<date>`, not lost. `maker` also gets the PowerShell tool. Settings get `env.CLAUDE_CODE_SUBAGENT_MODEL=sonnet`.
 
-## Installation Flow
+**Fastfetch config is marked**: its first line says it's managed by mywindows. A config without that line was written by hand and is backed up instead of overwritten. No command modules: spawning a shell from fastfetch costs ~150 ms on Windows.
 
-1. **Pre-flight**: Check PowerShell version (5.1+ required, 7+ recommended)
-2. **Scoop**: Install if missing
-3. **Starship**: winget → scoop fallback
-4. **Core Tools**: winget for zoxide/fzf/eza/rg, scoop for bat/fd
-5. **PSFzf Module**: Install from PowerShell Gallery
-6. **Optional Tools**: Prompted for yazi only
-7. **Nerd Font**: JetBrainsMono via scoop nerd-fonts bucket
-8. **Windows Terminal**: Auto-inject Tokyo Night theme + font config
-9. **Deploy Config**: Copy starship.toml to `~\.config\`
-10. **Profile Hook**: Add to `$PROFILE`
+**Themes stay in LitePSH**: five themes (tokyo, htb, matrix, kanagawa, ubuntu). The installer registers all Windows Terminal schemes from `windows-terminal.json` and keeps the current one as the default, so reinstalls don't reset it. `theme <name>` re-syncs the scheme from the repo, so color edits apply without reinstalling.
 
-## Uninstallation Flow
+**No system maintenance, no yazi**: package upgrades are a `winget upgrade --all` away; yazi was dropped as unused.
 
-`uninstall.ps1` performs a 7-step guided removal:
+## Performance
 
-1. Removes profile hook (creates timestamped backup first)
-2. Removes Starship config (`~\.config\starship.toml`)
-3. Removes cached init scripts from `$env:TEMP` (automatic, no prompt)
-4. Optionally removes Windows Terminal themes/font settings
-5. Optionally uninstalls tools (winget first, scoop fallback per tool)
-6. Resets current session immediately — no restart needed
-7. Shows summary
+Measure, don't guess: process spawns are expensive on Windows (~23 ms each, versus ~1 ms on Linux). Baseline on the reference machine (pwsh 7.6):
 
-All destructive steps use default-NO confirmations. JetBrainsMono font is preserved.
+- `pwsh -NoProfile` floor: ~220 ms (not fixable)
+- Profile, cold: ~+450 ms. starship init alone is 187 ms: it loads PSReadLine and spawns starship.exe once at startup.
+- starship, per prompt: 65–127 ms
 
-## Common Issues & Fixes
+How to measure:
 
-**Issue**: Starship config changes not taking effect
-**Fix**: Starship reads from `~\.config\starship.toml` (deployed copy), not `configs\starship.toml` (repo source). After editing, redeploy: `Copy-Item configs\starship.toml ~\.config\starship.toml` — or just run `theme <name>` which redeploys automatically.
-
-**Issue**: Windows OS icon not rendering in prompt
-**Fix**: Requires JetBrainsMono Nerd Font v3+. The icon is `󰍲` (`nf-md-windows`). Verify the font is active in Windows Terminal.
-
-## Development Commands
-
-### Installation & Setup
 ```powershell
-# Run the installer
-.\install.ps1
+# New-tab cost: median of 5, with and without the profile
+1..5 | % { (Measure-Command { pwsh -NoLogo -Command exit }).TotalMilliseconds }
+1..5 | % { (Measure-Command { pwsh -NoProfile -NoLogo -Command exit }).TotalMilliseconds }
 
-# Run installer without prompts (for testing)
-.\install.ps1 -SkipConfirmation
+# Cold profile body in a fresh process (PSReadLine pre-loaded, as in an interactive tab)
+pwsh -NoProfile -Command 'Import-Module PSReadLine; (Measure-Command { . $PROFILE }).TotalMilliseconds'
 
-# Run the uninstaller
-.\uninstall.ps1
-
-# Reload profile after making changes
-. $PROFILE
+# Per-prompt cost, inside an interactive tab
+1..20 | % { (Measure-Command { prompt }).TotalMilliseconds } | Sort-Object | Select-Object -Index 10
 ```
 
-### Testing & Debugging
-```powershell
-# Measure profile load time
-Measure-Command { . $PROFILE }
+Re-sourcing `$PROFILE` in a warm shell is not a startup measurement.
 
-# Check tool availability
-Get-Command starship, zoxide, fzf, eza, bat, fd, rg, yazi
+## Testing
 
-# View cached init scripts
-Get-Content "$env:TEMP\mypowershell-starship-init.ps1"
-Get-Content "$env:TEMP\mypowershell-zoxide-init.ps1"
+- `.\mywindows.ps1 --help | list | -v`; `install bogus` must exit 1 without running anything; `update` must refuse in a checkout.
+- `.\mywindows.ps1 install litepsh fastfetch claude`, then open a new tab: no errors, `theme htb`, `micro`, `tldr`, `fastfetch`.
+- `.\mywindows.ps1 uninstall ...`: `$PROFILE` blocks, stub, configs and settings keys gone; reinstall.
+- Bootstrap: commit, push the branch as `main` to a scratch bare repo, run `install.ps1` under Windows PowerShell 5.1 with `MYWINDOWS_REPO` pointing at it.
 
-# Clear cache to force regeneration
-Remove-Item "$env:TEMP\mypowershell-*.ps1"
+## Releasing
 
-# Test individual components
-. "$PSScriptRoot\scripts\aliases.ps1"  # Source aliases directly
-```
+Push to main. CI lints it; machines pick it up at their next `mywindows update`.
 
-## Testing Checklist
+## Commit Co-Authoring
 
-### Installation Testing
-After changes, verify:
-- [ ] Profile loads without errors: `. $PROFILE`
-- [ ] Profile load time: `Measure-Command { . $PROFILE }`
-- [ ] All tools work: `z`, `zi`, `ls`, `ll`, `cat`, `fd`, `rg`
-- [ ] Keybindings work: Ctrl+R (history), Ctrl+T (files)
-- [ ] Navigation shortcuts: `..`, `...`, `....`
-- [ ] Yazi wrapper (if installed): `y`
-
-### Uninstaller Testing
-After running `.\uninstall.ps1`:
-- [ ] Profile hook removed from `$PROFILE`
-- [ ] Starship config removed (if selected)
-- [ ] Cached scripts removed from `$env:TEMP`
-- [ ] Prompt immediately resets to `PS C:\>` (no restart needed)
-- [ ] Tools uninstalled (if selected): `Get-Command starship` returns error
-- [ ] New PowerShell session loads cleanly with default prompt
-- [ ] No errors on startup
-
-## Important Notes
-
-- **No emojis** unless explicitly requested by user
-- **Performance-Critical**: Always measure impact of profile changes with `Measure-Command { . $PROFILE }`
-- **Config Files**: starship.toml is deployed to `~\.config\` - always edit the repo copy then redeploy
-- **Commit Co-Authoring**: Always add `Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>` to commit messages
+Always add `Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>` to commit messages.

@@ -1,6 +1,5 @@
 # Development-only files (not for end users)
 mypowershell-spec.md
-CLAUDE.md
 
 # Windows device name collision (PowerShell can accidentally create this)
 nul

@@ -1,9 +1,50 @@
 # Changelog
 
-All notable changes to MyPowerShell will be documented in this file.
+All notable changes to mywindows (formerly MyPowerShell) are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [3.0.0] - 2026-12-02
+
+MyPowerShell becomes **mywindows**: the launcher-and-bundles design of
+[mypctools](https://github.com/reisset/mypctools), ported to Windows.
+
+### Added
+- **`mywindows` launcher**: a menu, plus `install`, `uninstall`, `list`, `update` and `--version`.
+  The CLI checks every bundle name before running anything, tries every bundle, and exits
+  non-zero if any failed.
+- **Bootstrap installer**: `irm …/install.ps1 | iex` installs Git and PowerShell 7 if
+  missing, clones the repo to `~\.local\share\mywindows` and adds `~\.local\bin\mywindows.cmd`.
+- **`mywindows update`**: force-syncs the installed copy to `origin/main`, then quietly
+  re-runs installed AutoSync bundles (Fastfetch, Claude).
+- **Claude bundle** (ported from mypctools): global `CLAUDE.md`, Explore and maker agents
+  (maker can also use the PowerShell tool), the claude-powerline statusline,
+  `CLAUDE_CODE_SUBAGENT_MODEL=sonnet`, and a `cdsp` shortcut.
+- **Fastfetch bundle** (ported from mypctools): tree-style config, with Windows disk paths.
+- **LitePSH**: micro (also behind `vim`/`nano`), tealdeer (`tldr`) and gh.
+- **CI**: every script must parse, pass PSScriptAnalyzer, and follow the encoding rule.
+
+### Changed
+- The shell setup is now the **LitePSH** bundle (`scripts/litepsh/`). Its configs moved there
+  from `configs/` and `docs/`. `$PROFILE` now loads a small stub in `~\.local\share\litepsh`
+  instead of a repo path, and the installer removes the old MyPowerShell hook itself.
+- Reinstalling (or running headless) keeps the current Windows Terminal theme instead of
+  resetting it to Tokyo Night.
+- Uninstalling runs in a child process, so it asks you to open a new tab instead of
+  resetting the current one.
+- JSON files (Windows Terminal, Claude Code) are written as UTF-8 without a BOM.
+
+### Removed
+- **yazi** and its `y` wrapper. If you no longer want it, run `scoop uninstall yazi`.
+- The monolithic `install.ps1` / `uninstall.ps1` at the repo root. Those names now belong to
+  the bootstrap.
+
+### Fixed
+- `ls` now runs eza. `ls` is a built-in PowerShell alias, and aliases win over functions, so
+  the old `function ls` was never reached.
+- The profile no longer errors on every `pwsh -Command` call. Inline prediction is only
+  enabled when output goes to a real console.
 
 ## [2.2.0] - 2026-04-26
 
