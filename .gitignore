@@ -1,12 +1,6 @@
-# Development-only files (not for end users)
-mypowershell-spec.md
-
 # Windows device name collision (PowerShell can accidentally create this)
 nul
 
 # Temporary files
 *.tmp
 *.log
-
-# PowerShell cache
-*.ps1xml

@@ -38,6 +38,23 @@ Uninstall: `irm https://raw.githubusercontent.com/reisset/mywindows/main/uninsta
 - **Fastfetch** — Tree-style layout, nerd font icons.
 - **Claude Setup** — Claude Code global `CLAUDE.md`, Explore/maker agents, statusline ([claude-powerline](https://github.com/Owloops/claude-powerline)) and `cdsp` shortcut.
 
+### LitePSH cheat sheet
+
+| Command | Runs |
+|---------|------|
+| `ls` / `ll` / `la` / `lt` | eza: icons / long / hidden / tree |
+| `cat` | bat |
+| `grep` | rg (rg flags) |
+| `find` | fd (fd flags) |
+| `vim` / `nano` | micro |
+| `z <dir>` / `zi` | zoxide jump / interactive |
+| `tldr <cmd>` | tealdeer |
+| `..` `...` `....` | up 1/2/3 levels |
+| `theme <name>` | tokyo, htb, matrix, kanagawa, ubuntu |
+
+`Ctrl+R` fuzzy history, `Ctrl+T` fuzzy file picker, `→` accepts the grey suggestion.
+PowerShell's own commands (`gci`, `gc`, `sls`, `cd`) are untouched.
+
 ---
 
 ## Requirements
