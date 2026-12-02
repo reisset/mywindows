@@ -81,7 +81,7 @@
         } else {
             Info 'Cloning mywindows...'
             if (Test-Path $InstallDir) { Remove-Item $InstallDir -Recurse -Force }
-            git clone --quiet $Repo $InstallDir
+            git clone --quiet --branch main $Repo $InstallDir
             if ($LASTEXITCODE -ne 0) { throw 'Could not clone the repository.' }
         }
         Success "Repository ready at $InstallDir"
