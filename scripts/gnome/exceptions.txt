@@ -1,0 +1,3 @@
+; Apps listed here don't open maximized: one exe name per line, e.g.
+; calc.exe
+; To apply changes, sign out or re-run `mywindows install gnome`.

@@ -17,6 +17,7 @@ $Bundles = @(
     'litepsh|LitePSH|PowerShell + modern CLI tools|.local\share\litepsh\litepsh.ps1|no'
     'fastfetch|Fastfetch|system info config|.config\fastfetch\config.jsonc|yes'
     'firefox|Firefox|privacy and UI preferences|.local\share\firefox-prefs\profile|yes'
+    'gnome|GNOME|workspaces, keybinds, maximized apps|.local\share\gnome\gnome.ahk|yes'
     'claude|Claude|CLAUDE.md, agents, statusline|.claude\statusline.sh|yes'
 )
 
@@ -207,7 +208,7 @@ function Show-Menu {
         Write-Host ''
         for ($i = 0; $i -lt $list.Count; $i++) {
             $b = $list[$i]
-            Write-Host ('  {0}) {1,-13} {2,-30} ' -f ($i + 1), $b.Name, $b.Desc) -NoNewline
+            Write-Host ('  {0}) {1,-13} {2,-35} ' -f ($i + 1), $b.Name, $b.Desc) -NoNewline
             if (Test-Installed $b) { Write-Host '✓' -ForegroundColor Green } else { Write-Host '' }
         }
         Write-Host ''

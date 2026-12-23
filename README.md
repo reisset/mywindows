@@ -37,6 +37,7 @@ Uninstall: `irm https://raw.githubusercontent.com/reisset/mywindows/main/uninsta
 - **LitePSH** — PowerShell with modern CLI tools (eza, bat, fzf, ripgrep, fd, zoxide, micro, tealdeer, gh), a native prompt that renders in under a millisecond, `ls` after every `cd`, JetBrainsMono Nerd Font and five themes for Windows Terminal: `theme tokyo|htb|matrix|kanagawa|ubuntu`.
 - **Fastfetch** — Tree-style layout, nerd font icons.
 - **Firefox** — `user.js` for the default profile: no telemetry, AI features or sponsored content, HTTPS-only, encrypted DNS (Quad9), ProtonPass instead of the password manager. Re-synced on update. Open Firefox once first.
+- **GNOME** — GNOME-style workspaces and keybinds on Windows' virtual desktops (AutoHotkey), new apps open maximized, auto-hiding taskbar. Apps that shouldn't maximize go in `~\.local\share\gnome\exceptions.txt`.
 - **Claude Setup** — Claude Code global `CLAUDE.md`, Explore/maker agents, statusline, default preferences and `cdsp` shortcut.
 
 ### LitePSH cheat sheet
@@ -55,6 +56,14 @@ Uninstall: `irm https://raw.githubusercontent.com/reisset/mywindows/main/uninsta
 
 `Ctrl+R` fuzzy history, `Ctrl+T` fuzzy file picker, `→` accepts the grey suggestion.
 PowerShell's own commands (`gci`, `gc`, `sls`, `cd`) are untouched.
+
+### GNOME keys
+
+| Keys | Does |
+|------|------|
+| `Ctrl+Alt+Left` / `Right` | previous / next workspace (right of the last one makes a new one) |
+| tap `Win` | Task View (the overview) |
+| `Win+Q` | close window |
 
 ---
 

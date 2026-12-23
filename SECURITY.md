@@ -39,10 +39,16 @@ No executables are downloaded directly.
 | `~\.claude.json` | Two agents-view options, only where unset | Claude |
 | `<profile>\user.js` | Firefox preferences; a hand-written one is backed up first | Firefox |
 | `~\.local\share\firefox-prefs` | Install marker (the profile path) | Firefox |
+| `~\.local\share\gnome` | AutoHotkey script, `exceptions.txt` (kept on uninstall if edited), previous taskbar setting | GNOME |
+| `HKCU\...\CurrentVersion\Run` | `mywindows-gnome` value: runs the script at login | GNOME |
+| Taskbar | Set to auto-hide on first install; previous setting restored on uninstall | GNOME |
 
 Every bundle has an uninstaller that reverses its own changes, except that Claude
 preferences and already-applied Firefox preferences stay. Questions that remove
 tools or settings default to **no**.
+
+The GNOME bundle runs a keyboard hook from login, unelevated. It logs and sends
+nothing.
 
 ## Recommended practice
 

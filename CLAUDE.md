@@ -25,6 +25,7 @@ mywindows/
 │   ├── litepsh/                # Profile (litepsh.ps1), prompt (prompt.ps1, themes.ps1), WT (wt.ps1, theme.ps1), bench.ps1
 │   ├── fastfetch/              # Fastfetch config
 │   ├── firefox/                # user.js, uBlock Origin backup
+│   ├── gnome/                  # gnome.ahk, exceptions.txt, taskbar.ps1
 │   └── claude/                 # CLAUDE.global.md, agents, statusline.sh, defaults.json, cdsp
 ├── lib/
 │   ├── print.ps1               # Write-Status/Ok/Warn/Err, Confirm-Choice, Select-Option, Test-NonInteractive
@@ -73,6 +74,8 @@ mywindows/
 
 **Fastfetch config is marked**: its first line says it's managed by mywindows. A config without that line was written by hand and is backed up instead of overwritten. No command modules: spawning a shell from fastfetch costs ~150 ms on Windows.
 
+**GNOME is AutoHotkey on native virtual desktops**: not a tiling WM, which would replace window management and add config to maintain; one small script gets the GNOME habits. The last desktop is read from the registry, so there's no undocumented COM to break between builds. The taskbar is set only on first install, so `update` keeps a later choice. Hotkeys don't work while an elevated window has focus (the script never runs elevated).
+
 **Themes stay in LitePSH**: five themes (tokyo, htb, matrix, kanagawa, ubuntu). `themes.ps1` holds each one's prompt colors (ANSI codes, so the terminal scheme picks the shade) and its Windows Terminal scheme name; the schemes themselves are in `windows-terminal.json`. The active theme is saved in `~\.local\share\litepsh\theme`. The installer registers every scheme and keeps the current theme as the default, so reinstalls don't reset it. `theme <name>` saves it, re-syncs that scheme from the repo in place (color edits apply without reinstalling) and recolors the open session.
 
 **Native prompt, no starship**: starship cost 130–150 ms per Enter and ~160 ms for the first prompt, mostly process spawns. `prompt.ps1` draws the same two-line look in PowerShell and never starts a process: the branch comes from reading `.git\HEAD` (following a `.git` file for worktrees), never from git.exe. Glyphs are written as code points because editors drop Nerd Font characters. PSReadLine options are set on its live options object (`$LitePSHReadLine`), not through `Set-PSReadLineOption`. starship and `~\.config\starship.toml` are left installed for other shells (Windows PowerShell may still use them).
@@ -109,6 +112,7 @@ Run it from a fresh tab: the windows inherit its PATH, and a stale PATH means a 
 - `.\mywindows.ps1 --help | list | -v`; `install bogus` must exit 1 without running anything; `update` must refuse in a checkout.
 - `.\mywindows.ps1 install litepsh fastfetch firefox claude`, then open a new tab: no errors, `theme htb`, `micro`, `tldr`, `fastfetch`.
 - Prompt: git repo, worktree / detached HEAD (short sha), non-repo, home (`~`), deep path (last 3 parts), `HKCU:\`, red `❯` after a failure, `took 3s` after `Start-Sleep 3`, venv. `cd` / `z` / `..` / `Pop-Location` list the directory and add it to `zoxide query -l`; a new tab doesn't.
+- `gnome`: Win tap opens Task View (not Start) and `Win+E` still works; `Ctrl+Alt+Right` makes a desktop only when the last one has a window; `Win+Q` does nothing on the desktop; new apps open maximized, dialogs and `exceptions.txt` entries don't; uninstall restores the taskbar.
 - `.\scripts\litepsh\bench.ps1`: no "profile errors", numbers in line with the table above.
 - `.\mywindows.ps1 uninstall ...`: `$PROFILE` blocks, stub, configs and settings keys gone; reinstall.
 - Bootstrap: commit, push the branch as `main` to a scratch bare repo, run `install.ps1` under Windows PowerShell 5.1 with `MYWINDOWS_REPO` pointing at it.

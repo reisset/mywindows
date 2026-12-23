@@ -5,6 +5,13 @@ All notable changes to mywindows (formerly MyPowerShell) are documented in this 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **GNOME bundle**: an AutoHotkey v2 script for GNOME-style workspaces (`Ctrl+Alt+Left`/`Right`),
+  Win tap for Task View, `Win+Q` to close and new apps opening maximized. The taskbar is set to
+  auto-hide on first install.
+
 ## [3.1.0] - 2026-12-23
 
 ### Added

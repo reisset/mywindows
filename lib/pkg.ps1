@@ -9,7 +9,9 @@ function Update-SessionPath {
     $env:Path = (@($machine, $user) | Where-Object { $_ }) -join ';'
 }
 
-function Test-Tool([string]$Name) {
+# $Path: exe locations that also count, for installers that skip PATH
+function Test-Tool([string]$Name, [string[]]$Path) {
+    if ($Path | Where-Object { $_ -and (Test-Path -LiteralPath $_) }) { return $true }
     [bool](Get-Command $Name -CommandType Application -ErrorAction SilentlyContinue)
 }
 
@@ -30,27 +32,30 @@ function Initialize-Scoop {
     return $true
 }
 
-# Install-Tool -Name <command> [-Winget <id>] [-Scoop <package>]
-# Returns $true once <command> is on PATH.
+# Install-Tool -Name <command> [-Winget <id>] [-Scoop <package>] [-Path <exe>...] [-Scope <scope>]
+# Returns $true once <command> is on PATH or one of <exe> exists.
 function Install-Tool {
     param(
         [Parameter(Mandatory)][string]$Name,
         [string]$Winget,
-        [string]$Scoop
+        [string]$Scoop,
+        [string[]]$Path,
+        [string]$Scope
     )
     # A shell opened before an earlier install has a stale PATH
-    if (-not (Test-Tool $Name)) { Update-SessionPath }
-    if (Test-Tool $Name) {
+    if (-not (Test-Tool $Name $Path)) { Update-SessionPath }
+    if (Test-Tool $Name $Path) {
         Write-Ok "$Name already installed"
         return $true
     }
 
     if ($Winget -and (Test-Tool 'winget')) {
         Write-Status "Installing $Name (winget)..."
-        winget install --id $Winget --exact --source winget --silent --disable-interactivity `
+        $extra = if ($Scope) { '--scope', $Scope } else { @() }
+        winget install --id $Winget @extra --exact --source winget --silent --disable-interactivity `
             --accept-source-agreements --accept-package-agreements *> $null
         Update-SessionPath
-        if (Test-Tool $Name) {
+        if (Test-Tool $Name $Path) {
             Write-Ok "Installed $Name"
             return $true
         }
@@ -60,7 +65,7 @@ function Install-Tool {
         Write-Status "Installing $Name (scoop)..."
         scoop install $Scoop *> $null
         Update-SessionPath
-        if (Test-Tool $Name) {
+        if (Test-Tool $Name $Path) {
             Write-Ok "Installed $Name"
             return $true
         }
