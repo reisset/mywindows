@@ -24,7 +24,8 @@ mywindows/
 ├── scripts/                    # Bundles, each with install.ps1 / uninstall.ps1
 │   ├── litepsh/                # Profile (litepsh.ps1), prompt (prompt.ps1, themes.ps1), WT (wt.ps1, theme.ps1), bench.ps1
 │   ├── fastfetch/              # Fastfetch config
-│   └── claude/                 # CLAUDE.global.md, agents, claude-powerline config, cdsp
+│   ├── firefox/                # user.js, uBlock Origin backup
+│   └── claude/                 # CLAUDE.global.md, agents, statusline.sh, defaults.json, cdsp
 ├── lib/
 │   ├── print.ps1               # Write-Status/Ok/Warn/Err, Confirm-Choice, Select-Option, Test-NonInteractive
 │   ├── pkg.ps1                 # Install-Tool (winget → scoop), Initialize-Scoop, Update-SessionPath
@@ -62,7 +63,11 @@ mywindows/
 
 **Install markers**: a bundle is installed when its marker path (relative to `$HOME`) exists. LitePSH's marker is its stub, `~\.local\share\litepsh\litepsh.ps1`, which dot-sources the repo's `litepsh.ps1` if it exists; `$PROFILE` only references the stub, so the hook survives moving between a dev checkout and the mirror.
 
-**Claude statusline is claude-powerline**: npm-installed (`npm.cmd`, not `npm`, which hits `npm.ps1` and the execution policy) into the default per-user prefix `%APPDATA%\npm`, pinned `@1` with `--engine-strict`, smoke-tested with `'{}' |` before `settings.json` points at it. The command is the quoted forward-slash path to `claude-powerline.cmd`, which works from both cmd and Git Bash. Kept on purpose for its look; Node is the accepted price. A machine's own `~\.claude\claude-powerline.json` (from `/powerline`) takes precedence over the stock config. Uninstall only removes `statusLine` if it still points at claude-powerline.
+**Claude statusline is statusline.sh**: our own two-line bash script. Claude Code runs it through Git Bash; it needs only jq and git, and `.gitattributes` keeps it LF. A refresh costs ~250 ms. Don't bring back a plugin or anything needing Node.
+
+**Claude defaults live in defaults.json**: `settings` goes to `~\.claude\settings.json` and `state` to `~\.claude.json`, both through `Add-JsonDefaults`, which only fills unset keys. Keep permissions, plugins and secrets out of it.
+
+**Firefox is a copied user.js**: a hand-written one is backed up first. It needs a profile (Firefox opened once) and never installs or launches Firefox. Search engine, Sync and uBlock restore are manual. DNS over HTTPS is set in Firefox, not as a system resolver.
 
 **Global CLAUDE.md and agents live in the repo**: `scripts/claude/CLAUDE.global.md` installs to `~\.claude\CLAUDE.md` (not named `CLAUDE.md` here, or Claude Code would load it as this repo's memory). A locally edited copy is moved to `.backup.<date>`, not lost. `maker` also gets the PowerShell tool. Settings get `env.CLAUDE_CODE_SUBAGENT_MODEL=sonnet`.
 
@@ -102,7 +107,7 @@ Run it from a fresh tab: the windows inherit its PATH, and a stale PATH means a 
 ## Testing
 
 - `.\mywindows.ps1 --help | list | -v`; `install bogus` must exit 1 without running anything; `update` must refuse in a checkout.
-- `.\mywindows.ps1 install litepsh fastfetch claude`, then open a new tab: no errors, `theme htb`, `micro`, `tldr`, `fastfetch`.
+- `.\mywindows.ps1 install litepsh fastfetch firefox claude`, then open a new tab: no errors, `theme htb`, `micro`, `tldr`, `fastfetch`.
 - Prompt: git repo, worktree / detached HEAD (short sha), non-repo, home (`~`), deep path (last 3 parts), `HKCU:\`, red `❯` after a failure, `took 3s` after `Start-Sleep 3`, venv. `cd` / `z` / `..` / `Pop-Location` list the directory and add it to `zoxide query -l`; a new tab doesn't.
 - `.\scripts\litepsh\bench.ps1`: no "profile errors", numbers in line with the table above.
 - `.\mywindows.ps1 uninstall ...`: `$PROFILE` blocks, stub, configs and settings keys gone; reinstall.
@@ -114,4 +119,4 @@ Push to main. CI lints it; machines pick it up at their next `mywindows update`.
 
 ## Commit Co-Authoring
 
-Always add `Co-Authored-By: Claude Sonnet 4.6 <noreply@anthropic.com>` to commit messages.
+Always add `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>` to commit messages.

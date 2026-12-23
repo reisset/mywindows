@@ -5,6 +5,18 @@ All notable changes to mywindows (formerly MyPowerShell) are documented in this 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.0] - 2026-12-23
+
+### Added
+- **Firefox bundle** (ported from mypctools): `user.js` for the default profile. A
+  hand-written `user.js` is backed up.
+- **Claude default preferences**: applied only where a preference is unset.
+
+### Changed
+- **Claude statusline**: our own `statusline.sh`, run through Git Bash with jq, replaces
+  claude-powerline. The next `mywindows update` removes claude-powerline. Node is no
+  longer needed, but is not uninstalled.
+
 ## [3.0.0] - 2026-12-02
 
 MyPowerShell becomes **mywindows**: the launcher-and-bundles design of

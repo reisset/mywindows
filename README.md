@@ -36,7 +36,8 @@ Uninstall: `irm https://raw.githubusercontent.com/reisset/mywindows/main/uninsta
 
 - **LitePSH** — PowerShell with modern CLI tools (eza, bat, fzf, ripgrep, fd, zoxide, micro, tealdeer, gh), a native prompt that renders in under a millisecond, `ls` after every `cd`, JetBrainsMono Nerd Font and five themes for Windows Terminal: `theme tokyo|htb|matrix|kanagawa|ubuntu`.
 - **Fastfetch** — Tree-style layout, nerd font icons.
-- **Claude Setup** — Claude Code global `CLAUDE.md`, Explore/maker agents, statusline ([claude-powerline](https://github.com/Owloops/claude-powerline)) and `cdsp` shortcut.
+- **Firefox** — `user.js` for the default profile: no telemetry, AI features or sponsored content, HTTPS-only, encrypted DNS (Quad9), ProtonPass instead of the password manager. Re-synced on update. Open Firefox once first.
+- **Claude Setup** — Claude Code global `CLAUDE.md`, Explore/maker agents, statusline, default preferences and `cdsp` shortcut.
 
 ### LitePSH cheat sheet
 

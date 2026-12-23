@@ -1,0 +1,17 @@
+{
+  "settings": {
+    "outputStyle": "Concise",
+    "theme": "dark",
+    "tui": "fullscreen",
+    "editorMode": "normal",
+    "verbose": false,
+    "spinnerTipsEnabled": false,
+    "clawdFileProgressEnabled": true,
+    "inputNeededNotifEnabled": false,
+    "workflowSizeGuideline": "small"
+  },
+  "state": {
+    "defaultToAgentsView": false,
+    "leftArrowOpensAgents": true
+  }
+}

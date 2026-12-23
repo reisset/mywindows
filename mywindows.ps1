@@ -16,7 +16,8 @@ $Pwsh = (Get-Process -Id $PID).Path
 $Bundles = @(
     'litepsh|LitePSH|PowerShell + modern CLI tools|.local\share\litepsh\litepsh.ps1|no'
     'fastfetch|Fastfetch|system info config|.config\fastfetch\config.jsonc|yes'
-    'claude|Claude|CLAUDE.md, agents, statusline|.config\claude-powerline\config.json|yes'
+    'firefox|Firefox|privacy and UI preferences|.local\share\firefox-prefs\profile|yes'
+    'claude|Claude|CLAUDE.md, agents, statusline|.claude\statusline.sh|yes'
 )
 
 # ---- Registry helpers ----

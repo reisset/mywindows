@@ -9,8 +9,6 @@ lists exactly what it touches, so you can decide whether to trust it.
 - **scoop** (community manifests) is the fallback, and the source of bat, fd and the
   JetBrainsMono Nerd Font. The LitePSH installer offers to install scoop itself.
 - **PowerShell Gallery**: the PSReadLine and PSFzf modules.
-- **npm**: `@owloops/claude-powerline` (Claude bundle), pinned to major version 1 and
-  refused if it needs a newer Node.js than the one installed.
 - **GitHub**: the bootstrap clones this repository; `mywindows update` fetches from it.
 
 No executables are downloaded directly.
@@ -36,10 +34,14 @@ No executables are downloaded directly.
 | Windows Terminal `settings.json` | Five color schemes, default scheme, font, padding (merged, other keys kept) | LitePSH |
 | `~\.config\fastfetch\config.jsonc` | Config; a hand-written one is backed up first | Fastfetch |
 | `~\.claude\CLAUDE.md`, `~\.claude\agents\` | Global instructions and agents; an edited `CLAUDE.md` is backed up first | Claude |
-| `~\.claude\settings.json` | `statusLine` and `env.CLAUDE_CODE_SUBAGENT_MODEL` (merged, other keys kept) | Claude |
-| `~\.config\claude-powerline\config.json` | Statusline look | Claude |
+| `~\.claude\statusline.sh` | Statusline script; an edited copy is backed up first | Claude |
+| `~\.claude\settings.json` | `statusLine` and `env.CLAUDE_CODE_SUBAGENT_MODEL` (merged, other keys kept); default preferences only where unset | Claude |
+| `~\.claude.json` | Two agents-view options, only where unset | Claude |
+| `<profile>\user.js` | Firefox preferences; a hand-written one is backed up first | Firefox |
+| `~\.local\share\firefox-prefs` | Install marker (the profile path) | Firefox |
 
-Every bundle has an uninstaller that reverses its own changes. Questions that remove
+Every bundle has an uninstaller that reverses its own changes, except that Claude
+preferences and already-applied Firefox preferences stay. Questions that remove
 tools or settings default to **no**.
 
 ## Recommended practice
@@ -54,6 +56,7 @@ tools or settings default to **no**.
 
 mywindows sends no telemetry and contacts nothing besides the package sources above and
 GitHub. Individual tools may have their own telemetry; see their documentation.
+The Firefox bundle turns on DNS over HTTPS to Quad9.
 
 ## Reporting a vulnerability
 

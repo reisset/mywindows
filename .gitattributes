@@ -1,0 +1,3 @@
+# Git Bash cannot run CRLF scripts, and Git for Windows checks files out as
+# CRLF by default.
+*.sh text eol=lf

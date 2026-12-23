@@ -1,5 +1,5 @@
-# Claude Code: global CLAUDE.md, Explore/maker agents, claude-powerline
-# statusline and the cdsp shortcut.
+# Claude Code: global CLAUDE.md, Explore/maker agents, statusline, default
+# preferences and the cdsp shortcut.
 
 $Root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 . "$Root\lib\print.ps1"
@@ -7,15 +7,11 @@ $Root = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 . "$Root\lib\files.ps1"
 
 $ClaudeDir = Join-Path $HOME '.claude'
-$PowerlinePkg = '@owloops/claude-powerline'
 
 function Main {
-    # Node runs the statusline
-    if (-not ((Test-Tool 'node') -and (Test-Tool 'npm'))) {
-        $null = Install-Tool -Name 'node' -Winget 'OpenJS.NodeJS.LTS' -Scoop 'nodejs-lts'
-    }
-    if (-not ((Test-Tool 'node') -and (Test-Tool 'npm'))) {
-        Write-Err 'Node.js is required but could not be installed'
+    # statusline.sh needs jq every time it runs
+    if (-not (Install-Tool -Name 'jq' -Winget 'jqlang.jq' -Scoop 'jq')) {
+        Write-Err 'jq is required but could not be installed'
         return 1
     }
 
@@ -28,46 +24,51 @@ function Main {
     Copy-Item (Join-Path $PSScriptRoot 'agents\*.md') $agentsDir -Force
     Write-Ok 'Installed the Explore and maker agents'
 
-    # Runs on every update (autosync), so updating mywindows updates
-    # claude-powerline too. @1 because a new major can change the config
-    # format. --engine-strict refuses a release that needs a newer Node,
-    # keeping the working one. npm.cmd, not npm: npm.ps1 trips over the
-    # execution policy. The default global prefix (%APPDATA%\npm) is per user.
-    npm.cmd install --global --engine-strict --no-fund --no-audit --update-notifier=false --loglevel=error "$PowerlinePkg@1"
-    if ($LASTEXITCODE -ne 0) {
-        Write-Err 'Could not install claude-powerline'
-        return 1
-    }
-    $shim = Join-Path (npm.cmd prefix --global).Trim() 'claude-powerline.cmd'
-
-    # The stock look. ~\.claude\claude-powerline.json (what /powerline writes)
-    # takes precedence over this file, so a machine's own tweaks survive updates.
-    $null = Copy-ConfigFile (Join-Path $PSScriptRoot 'claude-powerline.json') (Join-Path $HOME '.config\claude-powerline\config.json')
-
-    # Prove it runs before pointing Claude Code at it
-    '{}' | & $shim *> $null
-    if ($LASTEXITCODE -ne 0) {
-        Write-Err "claude-powerline is installed but doesn't run (Node $(node --version))"
+    if (-not (Copy-ConfigFile (Join-Path $PSScriptRoot 'statusline.sh') (Join-Path $ClaudeDir 'statusline.sh') -Backup)) {
         return 1
     }
 
+    # Defaults only fill in keys that are unset, so your own choices survive
+    $defaults = Read-JsonFile (Join-Path $PSScriptRoot 'defaults.json')
     $settingsPath = Join-Path $ClaudeDir 'settings.json'
+    $statePath = Join-Path $HOME '.claude.json'
     try {
+        Add-JsonDefaults $settingsPath $defaults.settings
         $settings = Read-JsonFile $settingsPath
     } catch {
         Write-Err "Could not update $settingsPath (is it valid JSON?)"
         return 1
     }
-    # Quoted, with forward slashes: the path has spaces on most machines, and
-    # the command must work from both cmd and Git Bash.
-    $command = '"' + ($shim -replace '\\', '/') + '"'
+    try {
+        Add-JsonDefaults $statePath $defaults.state
+    } catch {
+        Write-Err "Could not update $statePath (is it valid JSON?)"
+        return 1
+    }
+
+    # Claude Code runs the command through Git Bash, which expands ~
     $previous = $settings.statusLine.command
-    Set-JsonProperty $settings 'statusLine' ([pscustomobject]@{ type = 'command'; command = $command; padding = 0 })
+    Set-JsonProperty $settings 'statusLine' ([pscustomobject]@{ type = 'command'; command = '~/.claude/statusline.sh'; padding = 0; refreshInterval = 60 })
     if (-not $settings.PSObject.Properties['env']) { Set-JsonProperty $settings 'env' ([pscustomobject]@{}) }
     Set-JsonProperty $settings.env 'CLAUDE_CODE_SUBAGENT_MODEL' 'sonnet'
     Write-JsonFile $settingsPath $settings
-    if ($previous -and $previous -notmatch 'claude-powerline') {
+    if ($previous -and $previous -notmatch 'claude-powerline|statusline\.sh') {
         Write-Status "Replaced the previous statusline: $previous"
+    }
+    Write-Ok 'Applied default preferences'
+
+    # Remove the claude-powerline statusline this bundle used to install (its
+    # config is the marker). Only now that settings.json no longer points at it.
+    # Node stays installed.
+    $powerlineDir = Join-Path $HOME '.config\claude-powerline'
+    if (Test-Path (Join-Path $powerlineDir 'config.json')) {
+        if (Test-Tool 'npm') {
+            npm.cmd uninstall --global --loglevel=error '@owloops/claude-powerline'
+            if ($LASTEXITCODE -ne 0) { Write-Warn 'Could not uninstall claude-powerline' }
+        }
+        foreach ($dir in $powerlineDir, (Join-Path $ClaudeDir 'powerline')) {
+            Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+        }
     }
     Write-Ok 'Installed the statusline'
 

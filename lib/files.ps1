@@ -63,6 +63,31 @@ function Write-JsonFile([string]$Path, $Object) {
     Write-TextFile $Path (($Object | ConvertTo-Json -Depth 32) + "`n")
 }
 
+# Add-JsonDefaults <path> <defaults>: fills in only the top-level keys the file
+# lacks, and writes nothing if none are missing. Throws on invalid JSON.
+# JsonNode, not ConvertFrom-Json: ~\.claude.json is Claude Code's own state, and
+# ConvertFrom-Json rewrites dates and rejects keys that differ only in case.
+function Add-JsonDefaults([string]$Path, $Defaults) {
+    $text = if (Test-Path $Path) { [IO.File]::ReadAllText($Path) } else { '' }
+    if ([string]::IsNullOrWhiteSpace($text)) { $text = '{}' }
+    # Assigned directly: PowerShell unrolls a JsonObject a function returns
+    $node = [System.Text.Json.Nodes.JsonNode]::Parse($text).AsObject()
+    $changed = $false
+    foreach ($p in $Defaults.PSObject.Properties) {
+        if ($node.ContainsKey($p.Name)) { continue }
+        $node[$p.Name] = [System.Text.Json.Nodes.JsonNode]::Parse((ConvertTo-Json -InputObject $p.Value -Compress -Depth 32))
+        $changed = $true
+    }
+    if (-not $changed) { return }
+    $options = [System.Text.Json.JsonSerializerOptions]::new()
+    $options.WriteIndented = $true
+    $options.Encoder = [System.Text.Encodings.Web.JavaScriptEncoder]::UnsafeRelaxedJsonEscaping
+    # Swapped in whole, so a running Claude never reads half a file
+    $tmp = "$Path.$PID.tmp"
+    Write-TextFile $tmp ($node.ToJsonString($options) + "`n")
+    [IO.File]::Move($tmp, $Path, $true)
+}
+
 # Set a property on a parsed JSON object. An existing key keeps its place in
 # the file, so a re-run doesn't reshuffle the user's settings.
 function Set-JsonProperty($Object, [string]$Name, $Value) {
